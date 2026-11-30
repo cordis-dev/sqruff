@@ -72,15 +72,15 @@ WHERE my_table.col > 3
                 continue;
             }
 
-            // Find LHS: first non-whitespace segment before the operator
+            // Find LHS: first segment before the operator, skipping whitespace and comments
             let lhs_idx = subsegments[..idx]
                 .iter()
-                .rposition(|s| !is_whitespace_or_newline(s));
+                .rposition(|s| !is_whitespace_or_comment(s));
 
-            // Find RHS: first non-whitespace segment after the operator
+            // Find RHS: first segment after the operator, skipping whitespace and comments
             let rhs_idx = subsegments[idx + 1..]
                 .iter()
-                .position(|s| !is_whitespace_or_newline(s))
+                .position(|s| !is_whitespace_or_comment(s))
                 .map(|offset| idx + 1 + offset);
 
             let (lhs_idx, rhs_idx) = match (lhs_idx, rhs_idx) {
@@ -95,13 +95,14 @@ WHERE my_table.col > 3
                 continue;
             }
 
-            let previous_before_lhs = subsegments[..lhs_idx]
-                .iter()
-                .rev()
-                .find(|s| !is_whitespace_or_newline(s));
+            // Unary operators belong to the LHS, so look past them (e.g. `flags & ~4 = 0`).
+            let previous_before_lhs = subsegments[..lhs_idx].iter().rev().find(|s| {
+                !is_whitespace_or_comment(s)
+                    && !matches!(s.get_type(), SyntaxKind::Tilde | SyntaxKind::SignIndicator)
+            });
             let next_after_rhs = subsegments[rhs_idx + 1..]
                 .iter()
-                .find(|s| !is_whitespace_or_newline(s));
+                .find(|s| !is_whitespace_or_comment(s));
 
             // The pieces immediately left and right of `=` are its operands after
             // AND or OR (e.g. `... OR 1 = 2`). After another binary operator they
@@ -114,7 +115,7 @@ WHERE my_table.col > 3
             }
 
             // Handle literal comparisons with allowlist
-            if lhs.is_type(SyntaxKind::NumericLiteral) && rhs.is_type(SyntaxKind::NumericLiteral) {
+            if is_literal(lhs) && is_literal(rhs) {
                 let expr = format!(
                     "{} {} {}",
                     lhs.raw().to_uppercase_smolstr(),
@@ -124,8 +125,6 @@ WHERE my_table.col > 3
                 if allowable_literal_expressions.contains(&expr.as_str()) {
                     continue;
                 }
-            } else if is_literal(lhs) && is_literal(rhs) {
-                // Non-numeric literals (e.g. quoted strings) - always flag
             } else {
                 // Non-literal comparison: check type and value match
                 if lhs.get_type() != rhs.get_type() {
@@ -148,8 +147,8 @@ WHERE my_table.col > 3
     }
 }
 
-fn is_whitespace_or_newline(seg: &ErasedSegment) -> bool {
-    matches!(seg.get_type(), SyntaxKind::Whitespace | SyntaxKind::Newline)
+fn is_whitespace_or_comment(seg: &ErasedSegment) -> bool {
+    seg.is_whitespace() || seg.is_comment()
 }
 
 fn is_non_boolean_binary_operator(seg: &ErasedSegment) -> bool {
@@ -166,6 +165,8 @@ fn is_literal(seg: &ErasedSegment) -> bool {
         seg.get_type(),
         SyntaxKind::Literal
             | SyntaxKind::NumericLiteral
+            // T-SQL parses whole numbers as integer literals
+            | SyntaxKind::IntegerLiteral
             | SyntaxKind::QuotedLiteral
             | SyntaxKind::BooleanLiteral
             | SyntaxKind::NullLiteral

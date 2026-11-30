@@ -159,3 +159,44 @@ test_pass_templated_queries:
 test_pass_array_access:
   pass_str: |
     SELECT my_array[1] = [1] FROM t
+
+test_pass_one_equals_one_tsql:
+  pass_str: SELECT * FROM t WHERE 1 = 1 AND a = 2
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_integer_literals_tsql:
+  fail_str: SELECT * FROM t WHERE 1 = 2 AND a = 2
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_comment_between_operator_and_literal:
+  pass_str: |
+    SELECT * FROM t WHERE a + /* c */ 4 = 5 AND 4 = 5 /* c */ + a
+
+test_pass_comment_between_operator_and_literal_tsql:
+  pass_str: |
+    SELECT * FROM t WHERE flags & /* mask */ 4 = 0
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_unary_operator_after_bitwise_operator_tsql:
+  pass_str: |
+    SELECT * FROM t WHERE flags & ~4 = 0
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_unary_operator_on_literal_tsql:
+  fail_str: |
+    SELECT * FROM t WHERE ~4 = 0
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_comments_around_comparison:
+  fail_str: |
+    SELECT * FROM t WHERE a /* left */ = /* right */ a
