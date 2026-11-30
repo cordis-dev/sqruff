@@ -106,6 +106,16 @@ WHERE a IS NULL
             }
         }
 
+        // T-SQL parses a parameter default (`@a INT = NULL`) as a comparison. The
+        // parameters can be in brackets.
+        let parent = match context.parent_stack.as_slice() {
+            [rest @ .., last] if last.is_type(SyntaxKind::Bracketed) => rest.last(),
+            stack => stack.last(),
+        };
+        if parent.is_some_and(|parent| parent.is_type(SyntaxKind::CreateProcedureStatement)) {
+            return Vec::new();
+        }
+
         if !context.parent_stack.is_empty()
             && context.parent_stack[context.parent_stack.len() - 1]
                 .is_type(SyntaxKind::ExclusionConstraintElement)
