@@ -54,25 +54,31 @@ pub struct ParsedString {
 /// Maps byte offsets in the newline-normalised source back to the original input.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct NewlineMap {
+    /// Length in bytes of the byte order mark removed from the start.
+    bom_len: usize,
     /// Offsets, in the normalised text, of each `\n` that replaced a `\r\n`.
     collapsed_crlf: Vec<usize>,
 }
 
 impl NewlineMap {
-    /// Normalise newlines to unix-style line endings, recording where `\r\n`
-    /// sequences were collapsed so offsets can later be mapped back.
-    pub fn normalise(source: &str) -> (Cow<'_, str>, Self) {
+    /// Remove a leading byte order mark and normalise newlines to unix-style
+    /// line endings, recording both so offsets can later be mapped back.
+    pub fn normalise(original: &str) -> (Cow<'_, str>, Self) {
+        let source = original.strip_prefix('\u{feff}').unwrap_or(original);
+        let mut map = Self {
+            bom_len: original.len() - source.len(),
+            collapsed_crlf: Vec::new(),
+        };
         if !source.contains('\r') {
-            return (Cow::Borrowed(source), Self::default());
+            return (Cow::Borrowed(source), map);
         }
 
         let mut normalised = String::with_capacity(source.len());
-        let mut collapsed_crlf = Vec::new();
         let mut rest = source;
         while let Some(idx) = rest.find('\r') {
             normalised.push_str(&rest[..idx]);
             if rest.as_bytes().get(idx + 1) == Some(&b'\n') {
-                collapsed_crlf.push(normalised.len());
+                map.collapsed_crlf.push(normalised.len());
                 rest = &rest[idx + 2..];
             } else {
                 rest = &rest[idx + 1..];
@@ -81,12 +87,18 @@ impl NewlineMap {
         }
         normalised.push_str(rest);
 
-        (Cow::Owned(normalised), Self { collapsed_crlf })
+        (Cow::Owned(normalised), map)
+    }
+
+    /// Whether a byte order mark was removed from the original input.
+    pub fn has_bom(&self) -> bool {
+        self.bom_len > 0
     }
 
     /// Translate a byte offset in the normalised text to the original input.
     pub fn to_original_offset(&self, offset: usize) -> usize {
-        offset
+        self.bom_len
+            + offset
             + self
                 .collapsed_crlf
                 .partition_point(|&collapsed| collapsed < offset)

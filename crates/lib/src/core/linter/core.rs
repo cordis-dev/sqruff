@@ -116,6 +116,7 @@ impl Linter {
     }
 
     fn with_inline_config(&self, sql: &str) -> Result<Option<Self>, SQLFluffUserError> {
+        let sql = sql.strip_prefix('\u{feff}').unwrap_or(sql);
         if !sql.lines().any(|line| {
             let line = line.trim();
             line.starts_with("-- sqlfluff:") || line.starts_with("-- sqruff:")
@@ -319,10 +320,10 @@ impl Linter {
                 "The config value large_file_skip_char_limit is deprecated; use the more \
                  efficient large_file_skip_byte_limit instead."
             );
-            let contents = std::fs::read_to_string(path).map_err(|error| {
+            let contents = std::fs::read(path).map_err(|error| {
                 SQLFluffUserError::new(format!("Cannot read file contents for {path}: {error}"))
             })?;
-            let size = contents.chars().count();
+            let size = String::from_utf8_lossy(&contents).chars().count();
             if size as i128 > limit {
                 let reason = format!(
                     "File is {size} characters, exceeding large_file_skip_char_limit of {limit} \
@@ -380,8 +381,9 @@ impl Linter {
     }
 
     pub fn render_file(&self, fname: String) -> RenderedFile {
-        let in_str = std::fs::read_to_string(&fname).unwrap();
-        match self.render_string(&in_str, fname.clone(), &self.config) {
+        let bytes = std::fs::read(&fname).unwrap();
+        let (in_str, encoding_violation) = Self::decode_file(&bytes, &fname);
+        let mut rendered = match self.render_string(&in_str, fname.clone(), &self.config) {
             Ok(rendered) => rendered,
             Err(err) => {
                 log::error!("Failed to template file {}: {:?}", fname, err);
@@ -405,7 +407,18 @@ impl Linter {
                     newline_map,
                 }
             }
-        }
+        };
+        rendered.templater_violations.extend(encoding_violation);
+        rendered
+    }
+
+    /// Decode a file as UTF-8, with a violation if invalid bytes were replaced.
+    fn decode_file<'a>(bytes: &'a [u8], fname: &str) -> (Cow<'a, str>, Option<SQLTemplaterError>) {
+        let decoded = String::from_utf8_lossy(bytes);
+        // The result is only owned when invalid bytes had to be replaced.
+        let violation = matches!(decoded, Cow::Owned(_))
+            .then(|| SQLTemplaterError::new(format!("{fname} is not valid UTF-8")));
+        (decoded, violation)
     }
 
     /// Render multiple files in a batch using the templater's batch processing.
@@ -417,13 +430,28 @@ impl Linter {
             return Vec::new();
         }
 
+        // Read all files and prepare for batch processing
+        let files: Vec<(String, String, NewlineMap, Option<SQLTemplaterError>)> = fnames
+            .iter()
+            .map(|fname| {
+                let bytes = std::fs::read(fname).unwrap_or_default();
+                let (content, encoding_violation) = Self::decode_file(&bytes, fname);
+                let (normalized, newline_map) = Self::normalise_newlines(&content);
+                (
+                    normalized.into_owned(),
+                    fname.clone(),
+                    newline_map,
+                    encoding_violation,
+                )
+            })
+            .collect();
+
         // Check dialect before processing
         if let Some(_error) = self.config.verify_dialect_specified() {
             // Return error rendered files for all files
-            return fnames
-                .iter()
-                .map(|fname| {
-                    let source_str = std::fs::read_to_string(fname).unwrap_or_default();
+            return files
+                .into_iter()
+                .map(|(source_str, fname, newline_map, encoding_violation)| {
                     BatchRenderedResult::Rendered(RenderedFile {
                         templated_file: TemplatedFile::new(
                             source_str.clone(),
@@ -434,29 +462,19 @@ impl Linter {
                         )
                         .expect("Creating raw TemplatedFile should not fail"),
                         alternate_templated_files: Vec::new(),
-                        templater_violations: vec![],
-                        filename: fname.clone(),
+                        templater_violations: encoding_violation.into_iter().collect(),
+                        filename: fname,
                         source_str,
-                        newline_map: NewlineMap::default(),
+                        newline_map,
                     })
                 })
                 .collect();
         }
 
-        // Read all files and prepare for batch processing
-        let files: Vec<(String, String, NewlineMap)> = fnames
-            .iter()
-            .map(|fname| {
-                let content = std::fs::read_to_string(fname).unwrap_or_default();
-                let (normalized, newline_map) = Self::normalise_newlines(&content);
-                (normalized.into_owned(), fname.clone(), newline_map)
-            })
-            .collect();
-
         // Convert to slice of references for the process method
         let file_refs: Vec<(&str, &str)> = files
             .iter()
-            .map(|(content, fname, _)| (content.as_str(), fname.as_str()))
+            .map(|(content, fname, ..)| (content.as_str(), fname.as_str()))
             .collect();
 
         // Process all files in batch
@@ -468,55 +486,27 @@ impl Linter {
         results
             .into_iter()
             .zip(files)
-            .map(|(result, (source_str, fname, newline_map))| match result {
-                Ok(mut templated_files) if !templated_files.is_empty() => {
-                    let variant_limit = self
-                        .config
-                        .get("render_variant_limit", "core")
-                        .as_int()
-                        .unwrap_or(5)
-                        .max(1) as usize;
-                    templated_files.truncate(variant_limit);
-                    BatchRenderedResult::Rendered(RenderedFile {
-                        templated_file: templated_files.remove(0),
-                        alternate_templated_files: templated_files,
-                        templater_violations: vec![],
-                        filename: fname,
-                        source_str,
-                        newline_map,
-                    })
-                }
-                Ok(_) => BatchRenderedResult::Rendered(RenderedFile {
-                    templated_file: TemplatedFile::new(
-                        source_str.clone(),
-                        fname.clone(),
-                        None,
-                        None,
-                        None,
-                    )
-                    .expect("Creating raw TemplatedFile should not fail"),
-                    alternate_templated_files: Vec::new(),
-                    templater_violations: vec![SQLTemplaterError::new(format!(
-                        "Templater returned no variants for file {fname}"
-                    ))],
-                    filename: fname,
-                    source_str,
-                    newline_map,
-                }),
-                Err(err) => {
-                    let err_str = err.to_string();
-                    if let Some(reason) = err_str.strip_prefix("SKIP:") {
-                        return BatchRenderedResult::Skipped {
+            .map(|(result, file)| {
+                let (source_str, fname, newline_map, encoding_violation) = file;
+                let mut rendered = match result {
+                    Ok(mut templated_files) if !templated_files.is_empty() => {
+                        let variant_limit = self
+                            .config
+                            .get("render_variant_limit", "core")
+                            .as_int()
+                            .unwrap_or(5)
+                            .max(1) as usize;
+                        templated_files.truncate(variant_limit);
+                        RenderedFile {
+                            templated_file: templated_files.remove(0),
+                            alternate_templated_files: templated_files,
+                            templater_violations: vec![],
                             filename: fname,
-                            reason: reason.to_string(),
-                        };
+                            source_str,
+                            newline_map,
+                        }
                     }
-                    log::error!("Failed to template file {}: {:?}", fname, err);
-                    // Return a minimal RenderedFile with the templater error as a
-                    // violation. This prevents linting the raw source (which contains
-                    // template syntax like {{ }}) and producing false positive LT01
-                    // spacing errors.
-                    BatchRenderedResult::Rendered(RenderedFile {
+                    Ok(_) => RenderedFile {
                         templated_file: TemplatedFile::new(
                             source_str.clone(),
                             fname.clone(),
@@ -527,13 +517,46 @@ impl Linter {
                         .expect("Creating raw TemplatedFile should not fail"),
                         alternate_templated_files: Vec::new(),
                         templater_violations: vec![SQLTemplaterError::new(format!(
-                            "Failed to template file {fname}: {err}"
+                            "Templater returned no variants for file {fname}"
                         ))],
                         filename: fname,
                         source_str,
                         newline_map,
-                    })
-                }
+                    },
+                    Err(err) => {
+                        let err_str = err.to_string();
+                        if let Some(reason) = err_str.strip_prefix("SKIP:") {
+                            return BatchRenderedResult::Skipped {
+                                filename: fname,
+                                reason: reason.to_string(),
+                            };
+                        }
+                        log::error!("Failed to template file {}: {:?}", fname, err);
+                        // Return a minimal RenderedFile with the templater error as a
+                        // violation. This prevents linting the raw source (which contains
+                        // template syntax like {{ }}) and producing false positive LT01
+                        // spacing errors.
+                        RenderedFile {
+                            templated_file: TemplatedFile::new(
+                                source_str.clone(),
+                                fname.clone(),
+                                None,
+                                None,
+                                None,
+                            )
+                            .expect("Creating raw TemplatedFile should not fail"),
+                            alternate_templated_files: Vec::new(),
+                            templater_violations: vec![SQLTemplaterError::new(format!(
+                                "Failed to template file {fname}: {err}"
+                            ))],
+                            filename: fname,
+                            source_str,
+                            newline_map,
+                        }
+                    }
+                };
+                rendered.templater_violations.extend(encoding_violation);
+                BatchRenderedResult::Rendered(rendered)
             })
             .collect()
     }
@@ -1948,6 +1971,97 @@ from test;
         );
         // `fix_string()` still works on the normalised source.
         assert_eq!(fixed, "SELECT 1\nWHERE id = $1");
+    }
+
+    #[test]
+    fn test_fixes_keep_bom() {
+        let sql = "\u{feff}select a,b from t;\r\nselect c,d from t;\r\n";
+        let (patches, fixed) = source_patch_summary(sql, "LT01");
+
+        assert_eq!(
+            apply_source_patches(sql, &patches),
+            "\u{feff}select a, b from t;\r\nselect c, d from t;\r\n"
+        );
+        assert_eq!(fixed, "\u{feff}select a, b from t;\nselect c, d from t;\n");
+    }
+
+    #[test]
+    fn test_inline_config_after_bom() {
+        let linted = postgres_linter_with_rules("LT01")
+            .lint_string_wrapped("\u{feff}-- sqruff:dialect:tsql\nselect a from [t]\n", false)
+            .unwrap();
+
+        assert!(linted.violations().is_empty(), "{:?}", linted.violations());
+    }
+
+    #[test]
+    fn test_fix_original_rejects_text_that_was_not_linted() {
+        let linted = postgres_linter_with_rules("LT01")
+            .lint_string_wrapped("select a,b from t;\n", true)
+            .unwrap();
+
+        assert_eq!(
+            linted.fix_original("select a,b from t;\n").unwrap(),
+            "select a, b from t;\n"
+        );
+        assert_eq!(linted.fix_original("select a, b from t;\n"), None);
+        assert_eq!(linted.fix_original("select a,b from t;\r\n"), None);
+    }
+
+    fn write_temp_file(name: &str, contents: &[u8]) -> String {
+        let path = std::env::temp_dir().join(format!("sqruff-{}-{name}", std::process::id()));
+        std::fs::write(&path, contents).unwrap();
+        path.to_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn test_batch_rendering_handles_bom_and_invalid_utf8() {
+        let bom_sql = "\u{feff}select a,b from t;\r\n";
+        let paths = [
+            write_temp_file("batch-bom.sql", bom_sql.as_bytes()),
+            write_temp_file("batch-latin1.sql", b"select 'caf\xE9' ,a from t;\n"),
+        ];
+
+        let linter = postgres_linter_with_rules("LT01");
+        let files: Vec<_> = linter
+            .render_files_batch(&paths)
+            .into_iter()
+            .map(|result| match result {
+                super::BatchRenderedResult::Rendered(rendered) => {
+                    linter.lint_rendered(rendered, true).unwrap()
+                }
+                super::BatchRenderedResult::Skipped { reason, .. } => panic!("{reason}"),
+            })
+            .collect();
+        for path in &paths {
+            std::fs::remove_file(path).unwrap();
+        }
+
+        assert!(!files[0].has_parse_or_templating_errors());
+        assert_eq!(
+            files[0].fix_original(bom_sql).unwrap(),
+            "\u{feff}select a, b from t;\r\n"
+        );
+        assert_eq!(files[1].violations().len(), 1);
+        assert!(files[1].violations()[0].desc().contains("not valid UTF-8"));
+    }
+
+    #[test]
+    fn test_char_limit_does_not_reject_invalid_utf8() {
+        let path = write_temp_file("limit-latin1.sql", b"select 'caf\xE9' ,a from t;\n");
+        let config = FluffConfig::from_source(
+            "[sqruff]\ndialect = ansi\nlarge_file_skip_char_limit = 100\n",
+            None,
+        );
+        let mut linter = Linter::new(config, None, None, true).unwrap();
+
+        let result = linter
+            .lint_paths(vec![path.clone().into()], false, &|_| false)
+            .unwrap();
+        std::fs::remove_file(path).unwrap();
+
+        assert_eq!(result.files_skipped(), 0);
+        assert!(result.has_violations());
     }
 
     #[test]

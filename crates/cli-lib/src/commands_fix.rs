@@ -2,6 +2,7 @@ use crate::commands::FixArgs;
 use crate::commands::Format;
 use crate::linter;
 use sqruff_lib::core::config::FluffConfig;
+use std::collections::HashSet;
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -61,20 +62,41 @@ pub(crate) fn run_fix(
     } else {
         let any_unfixable_errors = result.has_unfixable_violations();
         let files = result.len();
+        let mut seen = HashSet::new();
+        let mut any_not_fixed = false;
 
-        for mut file in result {
+        for file in result {
             if !file.has_fixes() || (file.has_parse_or_templating_errors() && !fix_even_unparsable)
             {
                 continue;
             }
-            let path = std::mem::take(&mut file.path);
-            let fixed = file.fix_string();
+            let path = file.path();
+            // The same file can be selected more than once, e.g. `fix . a.sql`.
+            if !seen.insert(std::fs::canonicalize(path).unwrap_or_else(|_| path.into())) {
+                continue;
+            }
+            let original = match std::fs::read(path) {
+                Ok(original) => original,
+                Err(error) => {
+                    eprintln!("Cannot read {path}, so it was not fixed: {error}");
+                    any_not_fixed = true;
+                    continue;
+                }
+            };
+            let fixed = std::str::from_utf8(&original)
+                .ok()
+                .and_then(|original| file.fix_original(original));
+            let Some(fixed) = fixed else {
+                eprintln!("{path} changed after it was linted, so it was not fixed.");
+                any_not_fixed = true;
+                continue;
+            };
             std::fs::write(path, fixed).unwrap();
         }
 
         linter.formatter_mut().unwrap().completion_message(files);
 
-        (any_unfixable_errors || skipped_files_should_fail) as i32
+        (any_unfixable_errors || skipped_files_should_fail || any_not_fixed) as i32
     }
 }
 
@@ -87,7 +109,13 @@ pub(crate) fn run_fix_stdin(
     disregard_ignores: bool,
     collect_parse_errors: bool,
 ) -> i32 {
-    let read_in = crate::stdin::read_std_in().unwrap();
+    let read_in = match crate::stdin::read_std_in() {
+        Ok(read_in) => read_in,
+        Err(error) => {
+            eprintln!("Error reading from stdin: {error}");
+            return 1;
+        }
+    };
     let fix_even_unparsable = config
         .get("fix_even_unparsable", "core")
         .as_bool()
@@ -125,7 +153,11 @@ pub(crate) fn run_fix_stdin(
         && result.has_fixes()
         && (fix_even_unparsable || !result.has_parse_or_templating_errors());
     let output = if has_fixes {
-        result.fix_string()
+        match result.fix_original(&read_in) {
+            Some(fixed) => fixed,
+            // The templater changed the source text.
+            None => result.fix_string(),
+        }
     } else {
         read_in
     };
@@ -176,30 +208,26 @@ mod tests {
 
     #[test]
     fn run_fix_applies_warning_only_fixes() {
-        let mut tmp = tempfile::Builder::new().suffix(".sql").tempfile().unwrap();
-        write!(tmp, "     SELECT 1").unwrap();
-        tmp.flush().unwrap();
+        let (code, fixed) = fix_bytes(b"     SELECT 1", "rules = LT02\nwarnings = LT02");
 
-        let args = FixArgs {
-            paths: vec![tmp.path().to_path_buf()],
-            format: Format::None,
-            quiet: false,
-            verbose: 0,
-            disregard_sqruffignores: false,
-        };
-        let config = FluffConfig::from_source(
-            "[sqruff]\ndialect = ansi\nrules = LT02\nwarnings = LT02\n",
-            None,
-        );
-
-        assert_eq!(run_fix(args, config, ignore_none, true), 0);
-        assert_eq!(std::fs::read_to_string(tmp.path()).unwrap(), "SELECT 1");
+        assert_eq!(code, 0);
+        assert_eq!(fixed, b"SELECT 1");
     }
 
     #[test]
     fn run_fix_applies_warning_and_error_fixes() {
+        let (code, fixed) = fix_bytes(
+            b"     SELECT a from foo",
+            "rules = LT02,CP01\nwarnings = LT02",
+        );
+
+        assert_eq!(code, 0);
+        assert_eq!(fixed, b"SELECT a FROM foo");
+    }
+
+    fn fix_bytes(input: &[u8], settings: &str) -> (i32, Vec<u8>) {
         let mut tmp = tempfile::Builder::new().suffix(".sql").tempfile().unwrap();
-        write!(tmp, "     SELECT a from foo").unwrap();
+        tmp.write_all(input).unwrap();
         tmp.flush().unwrap();
 
         let args = FixArgs {
@@ -209,15 +237,99 @@ mod tests {
             verbose: 0,
             disregard_sqruffignores: false,
         };
-        let config = FluffConfig::from_source(
-            "[sqruff]\ndialect = ansi\nrules = LT02,CP01\nwarnings = LT02\n",
-            None,
+        let config =
+            FluffConfig::from_source(&format!("[sqruff]\ndialect = ansi\n{settings}\n"), None);
+
+        let code = run_fix(args, config, ignore_none, true);
+        (code, std::fs::read(tmp.path()).unwrap())
+    }
+
+    #[test]
+    fn run_fix_keeps_bom_and_crlf() {
+        let (code, fixed) = fix_bytes(
+            b"\xEF\xBB\xBFselect a,b from t;\r\nselect\r\n  c from u;\r\n",
+            "rules = LT01",
         );
+
+        assert_eq!(code, 0);
+        assert_eq!(
+            fixed,
+            b"\xEF\xBB\xBFselect a, b from t;\r\nselect\r\n  c from u;\r\n"
+        );
+    }
+
+    #[test]
+    fn run_fix_writes_inserted_newlines_as_crlf_in_crlf_files() {
+        let (_, fixed) = fix_bytes(
+            b"select a from t union select b from u;\r\n",
+            "rules = LT11",
+        );
+
+        assert_eq!(fixed, b"select a from t\r\nunion\r\nselect b from u;\r\n");
+    }
+
+    #[test]
+    fn run_fix_inserts_lone_cr_in_lone_cr_files() {
+        let (code, fixed) = fix_bytes(
+            b"with a as (\r  select 1\r)\rselect * from a\r",
+            "rules = LT08",
+        );
+
+        assert_eq!(code, 0);
+        assert_eq!(fixed, b"with a as (\r  select 1\r)\r\rselect * from a\r");
+    }
+
+    #[test]
+    fn run_fix_keeps_mixed_line_endings_when_no_newline_is_inserted() {
+        let (code, fixed) = fix_bytes(
+            b"select a,b from t;\r\nselect c,d from t;\n",
+            "rules = LT01",
+        );
+
+        assert_eq!(code, 0);
+        assert_eq!(fixed, b"select a, b from t;\r\nselect c, d from t;\n");
+    }
+
+    #[test]
+    fn run_fix_does_not_add_crlf_to_moved_literal_in_mixed_files() {
+        let (_, fixed) = fix_bytes(
+            b"select\n  f(a) as z,\n  'a\nb' as c,\n  d\r\nfrom t\n",
+            "rules = ST06,LT02",
+        );
+
+        let fixed = String::from_utf8(fixed).unwrap();
+        assert!(fixed.contains("'a\nb' as c"), "{fixed:?}");
+        assert!(!fixed.contains('\r'), "{fixed:?}");
+    }
+
+    #[test]
+    fn run_fix_fixes_file_selected_twice_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.sql");
+        std::fs::write(&path, "select a,b,c   from t;\n").unwrap();
+
+        let args = FixArgs {
+            paths: vec![dir.path().to_path_buf(), path.clone()],
+            format: Format::None,
+            quiet: false,
+            verbose: 0,
+            disregard_sqruffignores: false,
+        };
+        let config = FluffConfig::from_source("[sqruff]\ndialect = ansi\nrules = LT01\n", None);
 
         assert_eq!(run_fix(args, config, ignore_none, true), 0);
         assert_eq!(
-            std::fs::read_to_string(tmp.path()).unwrap(),
-            "SELECT a FROM foo"
+            std::fs::read_to_string(&path).unwrap(),
+            "select a, b, c from t;\n"
         );
+    }
+
+    #[test]
+    fn run_fix_leaves_file_that_is_not_utf8() {
+        let input = b"select 'caf\xE9' ,a from t;\n";
+        let (code, fixed) = fix_bytes(input, "rules = LT01");
+
+        assert_eq!(code, 1);
+        assert_eq!(fixed, input);
     }
 }

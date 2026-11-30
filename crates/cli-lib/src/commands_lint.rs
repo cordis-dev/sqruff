@@ -69,7 +69,13 @@ pub(crate) fn run_lint_stdin(
     ignorer: &(dyn Fn(&Path) -> bool + Send + Sync),
     collect_parse_errors: bool,
 ) -> i32 {
-    let read_in = crate::stdin::read_std_in().unwrap();
+    let read_in = match crate::stdin::read_std_in() {
+        Ok(read_in) => read_in,
+        Err(error) => {
+            eprintln!("Error reading from stdin: {error}");
+            return 1;
+        }
+    };
 
     let linter = match lint_linter(config, &args, collect_parse_errors) {
         Ok(l) => l,

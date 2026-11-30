@@ -129,8 +129,9 @@ impl LintedFile {
 
     /// The edits needed to fix this file, as patches against the original input.
     ///
-    /// Byte ranges refer to the text as it was passed in, before newline
-    /// normalisation, so they can be applied directly to the caller's copy.
+    /// Byte ranges refer to the text as it was passed in, including any byte
+    /// order mark and before newline normalisation, so they can be applied
+    /// directly to the caller's copy.
     /// Patches are sorted and don't overlap; zero-length patches at the same
     /// offset are insertions and should be applied in order. Replacement text
     /// uses `\n`, like [`LintedFile::fix_string`].
@@ -154,6 +155,45 @@ impl LintedFile {
             .collect()
     }
 
+    /// Apply the fixes to `original`, keeping its byte order mark and, where
+    /// possible, its line endings. Returns `None` if `original` isn't the text
+    /// that was linted, because the patch offsets would not match it.
+    ///
+    /// Patches don't record which line ending their newlines had. If `original`
+    /// mixes line endings and they can't safely be kept, the result uses `\n`
+    /// throughout, like [`LintedFile::fix_string`].
+    pub fn fix_original(&self, original: &str) -> Option<String> {
+        let (source, newline_map) = NewlineMap::normalise(original);
+        if source != self.templated_file.source_str || newline_map != self.newline_map {
+            return None;
+        }
+
+        let patches = self.source_patches();
+        let crlf = original.matches("\r\n").count();
+        let lone_cr = original.matches('\r').count() - crlf;
+        let lone_lf = original.matches('\n').count() - crlf;
+        let newline = match (crlf, lone_cr, lone_lf) {
+            (0, 0, _) => "\n",
+            (_, 0, 0) => "\r\n",
+            (0, _, 0) => "\r",
+            // With no newlines in the patches, every line ending stays as it is.
+            // Not safe with a lone `\r`: a deletion could join it to a `\n`.
+            (_, 0, _) if !patches.iter().any(|p| p.fixed_raw.contains('\n')) => "\n",
+            _ => return Some(self.clone().fix_string()),
+        };
+
+        let mut fixed = String::with_capacity(original.len());
+        let mut index = 0;
+        for patch in patches {
+            fixed.push_str(&original[index..patch.source_slice.start]);
+            fixed.push_str(&patch.fixed_raw.replace('\n', newline));
+            index = patch.source_slice.end;
+        }
+        fixed.push_str(&original[index..]);
+        Some(fixed)
+    }
+
+    /// The fixed text with `\n` line endings. A byte order mark is kept.
     pub fn fix_string(self) -> String {
         // Patches were filtered and merged across rendered variants during linting.
         let filtered_source_patches = self.patches;
@@ -170,11 +210,16 @@ impl LintedFile {
             &self.templated_file.source_str,
         );
 
-        Self::build_up_fixed_source_string(
+        let fixed = Self::build_up_fixed_source_string(
             &slice_buff,
             &filtered_source_patches,
             &self.templated_file.source_str,
-        )
+        );
+        if self.newline_map.has_bom() {
+            format!("\u{feff}{fixed}")
+        } else {
+            fixed
+        }
     }
 
     pub(crate) fn generate_source_patches(

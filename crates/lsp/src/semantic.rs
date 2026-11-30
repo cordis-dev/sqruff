@@ -8,6 +8,7 @@
 //! listed so new dialect kinds require a deliberate classification.
 
 use lsp_types::{SemanticToken, SemanticTokenType, SemanticTokensLegend};
+use sqruff_lib::core::linter::common::NewlineMap;
 use sqruff_lib::core::linter::core::Linter;
 use sqruff_lib_core::dialects::syntax::SyntaxKind;
 use sqruff_lib_core::parser::segments::{ErasedSegment, Tables};
@@ -1506,7 +1507,7 @@ pub fn semantic_tokens(
     match linter.parse_string(&tables, source, filename) {
         Ok(parsed) => parsed
             .tree
-            .map(|tree| build_semantic_tokens(&tree, source))
+            .map(|tree| build_semantic_tokens(&tree, source, &parsed.newline_map))
             .unwrap_or_default(),
         Err(e) => {
             eprintln!("Failed to parse for semantic tokens: {}", e.value);
@@ -1516,7 +1517,14 @@ pub fn semantic_tokens(
 }
 
 /// Build delta-encoded LSP semantic tokens from a parsed `tree` over `source`.
-pub(crate) fn build_semantic_tokens(tree: &ErasedSegment, source: &str) -> Vec<SemanticToken> {
+///
+/// The tree's offsets refer to the normalised text; `newline_map` maps them
+/// back to `source`.
+pub(crate) fn build_semantic_tokens(
+    tree: &ErasedSegment,
+    source: &str,
+    newline_map: &NewlineMap,
+) -> Vec<SemanticToken> {
     let line_index = LineIndex::new(source);
     let mut tokens: Vec<RawToken> = Vec::new();
 
@@ -1528,7 +1536,7 @@ pub(crate) fn build_semantic_tokens(tree: &ErasedSegment, source: &str) -> Vec<S
             continue;
         };
 
-        let range = marker.source_slice.clone();
+        let range = newline_map.to_original_range(marker.source_slice.clone());
         if range.is_empty() || range.end > source.len() {
             continue;
         }
@@ -1690,6 +1698,28 @@ mod tests {
                 (0, 17, 4, kw),     // FROM
                 (0, 22, 1, var),    // t
             ]
+        );
+    }
+
+    #[test]
+    fn maps_tokens_to_source_with_crlf() {
+        let kw = Highlight::Keyword.token_type();
+        let num = Highlight::Number.token_type();
+
+        assert_eq!(
+            tokens("SELECT\r\n1\r\n"),
+            vec![(0, 0, 6, kw), (1, 0, 1, num)]
+        );
+    }
+
+    #[test]
+    fn maps_tokens_to_source_with_bom() {
+        let kw = Highlight::Keyword.token_type();
+        let num = Highlight::Number.token_type();
+
+        assert_eq!(
+            tokens("\u{feff}\nSELECT 1\n"),
+            vec![(1, 0, 6, kw), (1, 7, 1, num)]
         );
     }
 

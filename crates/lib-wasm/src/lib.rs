@@ -86,6 +86,7 @@ impl Linter {
 
         let tables = Tables::default();
         let parsed = self.base.parse_string(&tables, sql, None).unwrap();
+        let newline_map = parsed.newline_map.clone();
 
         let templated = self
             .base
@@ -118,8 +119,9 @@ impl Linter {
         let diagnostics = violations
             .iter()
             .map(|violation| {
-                let start = line_index.line_col(violation.source_slice.start.try_into().unwrap());
-                let end = line_index.line_col(violation.source_slice.end.try_into().unwrap());
+                let range = newline_map.to_original_range(violation.source_slice.clone());
+                let start = line_index.line_col(range.start.try_into().unwrap());
+                let end = line_index.line_col(range.end.try_into().unwrap());
 
                 Diagnostic {
                     message: violation.description.clone(),
