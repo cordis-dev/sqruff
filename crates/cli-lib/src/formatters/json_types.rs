@@ -3,13 +3,20 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use sqruff_lib_core::errors::SQLBaseError;
 
-impl From<SQLBaseError> for Diagnostic {
-    fn from(value: SQLBaseError) -> Self {
+impl Diagnostic {
+    pub(crate) fn new(value: SQLBaseError, end: (usize, usize)) -> Self {
+        let start = (value.line_no, value.line_pos);
+        // Errors without a position have line 0.
+        let end = if value.line_no == 0 {
+            start
+        } else {
+            end.max(start)
+        };
         let code = value.rule.map(|rule| rule.code.to_string());
         Diagnostic {
             range: Range {
-                start: Position::new(value.line_no as u32, value.line_pos as u32),
-                end: Position::new(value.line_no as u32, value.line_pos as u32),
+                start: Position::new(start),
+                end: Position::new(end),
             },
             message: value.description,
             severity: DiagnosticSeverity::Warning,
@@ -30,8 +37,11 @@ struct Position {
 
 impl Position {
     /// Creates a new `Position` instance.
-    fn new(line: u32, character: u32) -> Self {
-        Self { line, character }
+    fn new((line, character): (usize, usize)) -> Self {
+        Self {
+            line: line as u32,
+            character: character as u32,
+        }
     }
 }
 

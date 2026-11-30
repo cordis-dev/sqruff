@@ -11,14 +11,20 @@ pub(crate) struct JsonFormatter {
 
 impl Formatter for JsonFormatter {
     fn dispatch_file_violations(&self, linted_file: &LintedFile) {
-        let violations = linted_file.violations();
+        let diagnostics: Vec<_> = linted_file
+            .violations()
+            .iter()
+            .map(|err| {
+                Diagnostic::new(
+                    err.clone(),
+                    linted_file.source_position(err.source_slice.end),
+                )
+            })
+            .collect();
         let mut lock = self.violations.lock().unwrap();
-        lock.entry(linted_file.path().into()).or_default().extend(
-            violations
-                .iter()
-                .map(|err| Diagnostic::from(err.clone()))
-                .collect::<Vec<_>>(),
-        );
+        lock.entry(linted_file.path().into())
+            .or_default()
+            .extend(diagnostics);
     }
 
     fn dispatch_file_skip(&self, _fname: &str, _reason: &str) {
