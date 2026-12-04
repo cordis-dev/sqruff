@@ -129,6 +129,29 @@ test_single_select_with_comment_after_select:
   fail_str: |
     SELECT --some comment
     a
+  expect_no_fix: true
+
+test_single_select_with_comment_after_select_and_from:
+  fail_str: |
+    SELECT -- the id
+        a
+    FROM t
+  expect_no_fix: true
+
+test_single_select_with_comment_after_distinct:
+  fail_str: |
+    SELECT DISTINCT -- unique ids
+        a
+    FROM t
+  expect_no_fix: true
+
+test_insert_select_with_comment_after_select:
+  fail_str: |
+    INSERT INTO t2
+    SELECT -- copy ids
+        a
+    FROM t
+  expect_no_fix: true
 
 test_comment_between_select_and_single_select_target:
   fail_str: |

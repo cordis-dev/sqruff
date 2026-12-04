@@ -18,8 +18,9 @@ perf = "warn"
 cloned_instead_of_copied = "warn"
 
 [profile.release]
-lto = true
-codegen-units = 1
+# No LTO: rebuilds take 26s instead of 5.5 minutes, for about 4% slower linting
+lto = false
+codegen-units = 16
 debug = false
 strip = true
 

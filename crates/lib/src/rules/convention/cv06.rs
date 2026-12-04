@@ -87,7 +87,9 @@ FROM foo;
                 let mut res = None;
                 if segment.is_type(SyntaxKind::StatementTerminator) {
                     // T-SQL statement terminators are peers of statements inside a batch.
-                    if Self::is_segment_semicolon(segment) {
+                    if Self::is_segment_semicolon(segment)
+                        && !Self::is_delimiter_argument(&container.segments()[..idx])
+                    {
                         res = self.handle_semicolon(
                             context.tables,
                             segment.clone(),
@@ -123,6 +125,24 @@ FROM foo;
 impl RuleCV06 {
     fn is_segment_semicolon(segment: &ErasedSegment) -> bool {
         segment.is_type(SyntaxKind::StatementTerminator) && segment.raw() == ";"
+    }
+
+    fn is_line_comment(segment: &ErasedSegment) -> bool {
+        segment.is_comment() && !segment.is_type(SyntaxKind::BlockComment)
+    }
+
+    // In MySQL `DELIMITER ;` the semicolon is the new delimiter, not a terminator to move.
+    fn is_delimiter_argument(preceding: &[ErasedSegment]) -> bool {
+        preceding
+            .iter()
+            .rev()
+            .find(|segment| segment.is_code())
+            .is_some_and(|statement| {
+                statement.is_type(SyntaxKind::DelimiterStatement)
+                    || statement
+                        .child(const { &SyntaxSet::single(SyntaxKind::DelimiterStatement) })
+                        .is_some()
+            })
     }
 
     fn get_last_statement(file_segment: &ErasedSegment) -> Option<ErasedSegment> {
@@ -219,7 +239,7 @@ impl RuleCV06 {
                     .get_position_marker()
                     .unwrap()
                     .working_line_no
-                && !comment_segment.is_type(SyntaxKind::BlockComment)
+                && Self::is_line_comment(comment_segment)
             {
                 return comment_segment.clone();
             }
@@ -254,7 +274,7 @@ impl RuleCV06 {
         target_segment: ErasedSegment,
         parent_segment: ErasedSegment,
     ) -> Option<LintResult> {
-        let info = Self::get_segment_move_context(target_segment.clone(), parent_segment.clone());
+        let info = Self::get_segment_move_context(target_segment.clone(), parent_segment.clone())?;
         let semicolon_newline = if !info.is_one_line {
             self.multiline_newline
         } else {
@@ -285,7 +305,7 @@ impl RuleCV06 {
         let fixes = self.create_semicolon_and_delete_whitespace(
             target_segment,
             parent_segment,
-            info.anchor_segment.clone(),
+            info.insert_anchor,
             info.whitespace_deletions,
             vec![
                 SegmentBuilder::token(tables.next_id(), ";", SyntaxKind::StatementTerminator)
@@ -311,21 +331,8 @@ impl RuleCV06 {
     ) -> (Segments, ErasedSegment) {
         // See if we have a preceding inline comment on the same line as the preceding
         // segment.
-
-        let same_line_comment = before_segment.iter().find(|s| {
-            s.is_comment()
-                && !s.is_type(SyntaxKind::BlockComment)
-                && s.get_position_marker().is_some()
-                && s.get_position_marker().unwrap().working_loc().0
-                    == anchor_segment
-                        .get_raw_segments()
-                        .last()
-                        .unwrap()
-                        .get_position_marker()
-                        .unwrap()
-                        .working_loc()
-                        .0
-        });
+        let same_line_comment =
+            Self::find_same_line_comment(before_segment.iter(), &anchor_segment);
 
         // If so then make that our new anchor segment and adjust
         // before_segment accordingly.
@@ -341,6 +348,26 @@ impl RuleCV06 {
         } else {
             (before_segment, anchor_segment)
         }
+    }
+
+    /// Find a line comment on the same line as the end of `anchor_segment`.
+    fn find_same_line_comment<'a>(
+        segments: impl IntoIterator<Item = &'a ErasedSegment>,
+        anchor_segment: &ErasedSegment,
+    ) -> Option<&'a ErasedSegment> {
+        segments.into_iter().find(|s| {
+            Self::is_line_comment(s)
+                && s.get_position_marker().is_some()
+                && s.get_position_marker().unwrap().working_loc().0
+                    == anchor_segment
+                        .get_raw_segments()
+                        .last()
+                        .unwrap()
+                        .get_position_marker()
+                        .unwrap()
+                        .working_loc()
+                        .0
+        })
     }
 
     fn handle_semicolon_newline(
@@ -370,9 +397,15 @@ impl RuleCV06 {
         // semicolon in the correct location.
         let anchor_segment =
             Self::handle_trailing_inline_comments(parent_segment.clone(), anchor_segment.clone());
-        let fixes = if anchor_segment == target_segment {
+        // With no comment to keep in place, the semicolon goes right after the code.
+        let insert_anchor = if anchor_segment == info.anchor_segment {
+            info.insert_anchor.clone()
+        } else {
+            anchor_segment.clone()
+        };
+        let fixes = if insert_anchor == target_segment {
             vec![LintFix::replace(
-                anchor_segment.clone(),
+                insert_anchor,
                 vec![
                     SegmentBuilder::whitespace(tables.next_id(), "\n"),
                     SegmentBuilder::token(tables.next_id(), ";", SyntaxKind::StatementTerminator)
@@ -384,7 +417,7 @@ impl RuleCV06 {
             self.create_semicolon_and_delete_whitespace(
                 target_segment,
                 parent_segment,
-                anchor_segment.clone(),
+                insert_anchor,
                 info.whitespace_deletions.clone(),
                 vec![
                     SegmentBuilder::newline(tables.next_id(), "\n"),
@@ -454,37 +487,21 @@ impl RuleCV06 {
             return None;
         }
 
+        let after_statement = &statement_container.segments()[last_statement_idx + 1..];
+        // Code after the last statement, such as a T-SQL GO, ends the search for the anchor.
+        let (trailing, rest) = after_statement.split_at(
+            after_statement
+                .iter()
+                .take_while(|segment| !segment.is_code())
+                .count(),
+        );
         // A T-SQL terminator is a peer of its statement. Do not add a second one.
-        for segment in &statement_container.segments()[last_statement_idx + 1..] {
-            if Self::is_segment_semicolon(segment) {
-                return None;
-            }
-            if segment.is_code() {
-                break;
-            }
-        }
-
-        let mut anchor_segment = statement_container.segments().last().cloned();
-        let trigger_segment = statement_container.segments().last().cloned();
-        let mut is_one_line = false;
-        let mut before_segment = vec![];
-
-        let mut found_code = false;
-        for segment in statement_container.segments().iter().rev() {
-            anchor_segment = Some(segment.clone());
-            if segment.is_code() {
-                is_one_line =
-                    Self::is_one_line_statement(parent_segment.clone(), last_statement.clone());
-                found_code = true;
-                break;
-            } else if !segment.is_meta() {
-                before_segment.push(segment.clone());
-            }
-        }
-
-        if !found_code {
+        if rest.first().is_some_and(Self::is_segment_semicolon) {
             return None;
         }
+
+        let trigger_segment = trailing.last().unwrap_or(&last_statement).clone();
+        let is_one_line = Self::is_one_line_statement(parent_segment, last_statement.clone());
 
         let semicolon_newline = if is_one_line {
             false
@@ -495,27 +512,21 @@ impl RuleCV06 {
         // Create the final semicolon if it does not yet exist.
         if !semicolon_newline {
             let fixes = vec![LintFix::create_after(
-                anchor_segment.unwrap().clone(),
+                last_statement,
                 vec![
                     SegmentBuilder::token(tables.next_id(), ";", SyntaxKind::StatementTerminator)
                         .finish(),
                 ],
                 None,
             )];
-            Some(LintResult::new(
-                Some(trigger_segment.unwrap().clone()),
-                fixes,
-                None,
-                None,
-            ))
+            Some(LintResult::new(Some(trigger_segment), fixes, None, None))
         } else {
             // Semi-colon on new line. Preserve any trailing inline comment.
-            let (_before_segment, anchor_segment) = Self::handle_preceding_inline_comments(
-                Segments::from_vec(before_segment, None),
-                anchor_segment.unwrap().clone(),
-            );
+            let anchor_segment = Self::find_same_line_comment(trailing, &last_statement)
+                .cloned()
+                .unwrap_or(last_statement);
             let fixes = vec![LintFix::create_after(
-                anchor_segment.clone(),
+                anchor_segment,
                 vec![
                     SegmentBuilder::newline(tables.next_id(), "\n"),
                     SegmentBuilder::token(tables.next_id(), ";", SyntaxKind::StatementTerminator)
@@ -524,61 +535,85 @@ impl RuleCV06 {
                 None,
             )];
 
-            Some(LintResult::new(
-                Some(trigger_segment.unwrap().clone()),
-                fixes,
-                None,
-                None,
-            ))
+            Some(LintResult::new(Some(trigger_segment), fixes, None, None))
         }
     }
 
     fn get_segment_move_context(
         target_segment: ErasedSegment,
         parent_segment: ErasedSegment,
-    ) -> SegmentMoveContext {
+    ) -> Option<SegmentMoveContext> {
         // Locate the segment to be moved (i.e. context.segment) and search back
         // over the raw stack to find the end of the preceding statement.
 
-        let reversed_raw_stack =
-            Segments::from_vec(parent_segment.get_raw_segments(), None).reversed();
+        let raw_stack = Segments::from_vec(parent_segment.get_raw_segments(), None);
+        let reversed_raw_stack = raw_stack.reversed();
 
-        let before_code = reversed_raw_stack
-            .after(&target_segment)
-            .take_while(|s| !s.is_code());
+        let after_target = reversed_raw_stack.after(&target_segment);
+        let before_code = after_target.take_while(|s| !s.is_code());
         let before_segment = before_code.filter(|segment: &ErasedSegment| !segment.is_meta());
 
-        // We're selecting from the raw stack, so we know that before_code is made of
-        // raw elements.
-        let anchor_segment = if !before_code.is_empty() {
-            before_code.last().unwrap().clone()
-        } else {
-            target_segment.clone()
+        // A semicolon before the first statement has no statement to move to.
+        let first_code = after_target.get(before_code.len(), None)?;
+
+        // Report on the segment right after the code, as SQLFluff does. It sits on the
+        // line where the code ends, which same-line comment checks rely on.
+        let anchor_segment = before_code.last().unwrap_or(&target_segment).clone();
+        // The semicolon goes right after the code. A zero-width meta there, such as a
+        // dedent, is a fine anchor; a newline or comment after a closing bracket is not.
+        let insert_anchor = match before_code.last() {
+            Some(segment) if !segment.is_meta() => first_code.clone(),
+            _ => anchor_segment.clone(),
         };
-
-        let first_code = reversed_raw_stack
-            .after(&target_segment)
-            .filter(|s: &ErasedSegment| s.is_code())
-            .first()
-            .cloned();
-
-        let is_one_line = first_code
-            .is_some_and(|segment| Self::is_one_line_statement(parent_segment, segment.clone()));
+        let is_one_line = Self::is_one_line_statement(parent_segment, first_code);
 
         // We can tidy up any whitespace between the segment and the preceding
         // code/comment segment. Don't mess with the comment spacing/placement.
         let whitespace_deletions = before_segment.take_while(|segment| segment.is_whitespace());
-        SegmentMoveContext {
+        // Keep the newline that ends a line comment when code follows the semicolon,
+        // or that code joins the comment.
+        let after_line_comment = before_segment
+            .get(whitespace_deletions.len(), None)
+            .is_some_and(|segment| Self::is_line_comment(&segment));
+        let is_spacing =
+            |segment: &ErasedSegment| segment.is_type(SyntaxKind::Whitespace) || segment.is_meta();
+        let whitespace_deletions = if after_line_comment
+            && raw_stack
+                .iter_after(&target_segment)
+                .find(|segment| !is_spacing(segment))
+                .is_some_and(|segment| !segment.is_type(SyntaxKind::Newline))
+        {
+            // The code after the semicolon now starts the line, so drop the spacing
+            // that followed the semicolon too.
+            let spacing_after = raw_stack
+                .iter_after(&target_segment)
+                .take_while(|segment| is_spacing(segment))
+                .filter(|segment| segment.is_type(SyntaxKind::Whitespace))
+                .cloned();
+            Segments::from_vec(
+                whitespace_deletions
+                    .into_iter()
+                    .filter(|segment| !segment.is_type(SyntaxKind::Newline))
+                    .chain(spacing_after)
+                    .collect(),
+                None,
+            )
+        } else {
+            whitespace_deletions
+        };
+        Some(SegmentMoveContext {
             anchor_segment,
+            insert_anchor,
             is_one_line,
             before_segment,
             whitespace_deletions,
-        }
+        })
     }
 }
 
 struct SegmentMoveContext {
     anchor_segment: ErasedSegment,
+    insert_anchor: ErasedSegment,
     is_one_line: bool,
     before_segment: Segments,
     whitespace_deletions: Segments,

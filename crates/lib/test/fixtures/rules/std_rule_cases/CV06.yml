@@ -777,3 +777,89 @@ test_fail_deprecated_semicolon_newline_named_rule:
     rules:
       convention.terminator:
         semicolon_newline: true
+
+test_fail_semicolon_after_comment_line_keeps_next_statement:
+  fail_str: |
+    SELECT 1 FROM t
+    -- get stuff
+    ;WITH c AS (SELECT 1 AS a) SELECT a FROM c;
+  fix_str: |
+    SELECT 1 FROM t;
+    -- get stuff
+    WITH c AS (SELECT 1 AS a) SELECT a FROM c;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_semicolon_after_comment_line_keeps_next_statement_ansi:
+  fail_str: |
+    CREATE TABLE t (a INT)
+    -- seed rows
+    ;INSERT INTO t VALUES (1);
+  fix_str: |
+    CREATE TABLE t (a INT);
+    -- seed rows
+    INSERT INTO t VALUES (1);
+
+test_fail_semicolon_after_bracket_keeps_same_line_comments:
+  fail_str: |
+    CREATE TABLE t (a INT) -- c
+    ;
+    CREATE TABLE u (a INT) /* b */
+    ;
+  fix_str: |
+    CREATE TABLE t (a INT); -- c
+    CREATE TABLE u (a INT); /* b */
+
+test_pass_mysql_delimiter_argument:
+  pass_str: |
+    SELECT 1 FROM t;
+    DELIMITER ;
+  configs:
+    core:
+      dialect: mysql
+
+test_fail_tsql_final_semicolon_before_go:
+  fail_str: |
+    SELECT 1
+    GO
+  fix_str: |
+    SELECT 1;
+    GO
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      convention.terminator:
+        require_final_semicolon: true
+
+test_pass_semicolon_before_first_statement_after_comment:
+  pass_str: |
+    -- header
+    ;WITH c AS (SELECT 1 AS a) SELECT a FROM c;
+
+test_fail_semicolon_after_trailing_comment_before_next_statement:
+  fail_str: |
+    SELECT 1 -- c
+    ;SELECT 2;
+  fix_str: |
+    SELECT 1; -- c
+    SELECT 2;
+
+test_pass_newline_semicolon_after_multiline_token_comment:
+  pass_str: |
+    CREATE FUNCTION f() RETURNS int
+    LANGUAGE sql AS $$
+    SELECT 1
+    $$ -- c
+    ;
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.terminator:
+        multiline_newline: true
+
+test_fail_semicolon_after_comment_line_drops_spacing_after_it:
+  fail_str: "SELECT 1\n-- c\n  ; -- d\nSELECT 2;\n"
+  fix_str: "SELECT 1;\n-- c\n-- d\nSELECT 2;\n"

@@ -35,6 +35,28 @@ impl RuleST08 {
         (anchor.clone(), seq)
     }
 
+    // Brackets that hold a subquery directly, such as (SELECT ...), are required.
+    fn wraps_subquery(bracketed: &ErasedSegment) -> bool {
+        let subquery = const {
+            &SyntaxSet::new(&[
+                SyntaxKind::SelectStatement,
+                SyntaxKind::SetExpression,
+                SyntaxKind::WithCompoundStatement,
+            ])
+        };
+        bracketed.child(subquery).is_some()
+            || bracketed
+                .child(const { &SyntaxSet::single(SyntaxKind::Expression) })
+                .is_some_and(|expression| expression.child(subquery).is_some())
+    }
+
+    // Removing the brackets of a row value such as (a, b) changes the result.
+    fn is_row_value(bracketed: &ErasedSegment) -> bool {
+        bracketed
+            .child(const { &SyntaxSet::single(SyntaxKind::Comma) })
+            .is_some()
+    }
+
     pub fn filter_meta(segments: &[ErasedSegment], keep_meta: bool) -> Vec<ErasedSegment> {
         segments
             .iter()
@@ -110,6 +132,17 @@ SELECT DISTINCT a, b FROM foo
 
             if !modifier.is_empty() && !bracketed.is_empty() {
                 if expression[0].segments().len() == 1 {
+                    if Self::wraps_subquery(&bracketed[0]) {
+                        return Vec::new();
+                    }
+                    if Self::is_row_value(&bracketed[0]) {
+                        return vec![LintResult::new(
+                            Some(bracketed[0].clone()),
+                            Vec::new(),
+                            None,
+                            None,
+                        )];
+                    }
                     let ret = self.remove_unneeded_brackets(context, bracketed);
                     anchor = ret.0.into();
                     seq = ret.1.into();
@@ -157,6 +190,14 @@ SELECT DISTINCT a, b FROM foo
                 .is_empty()
             {
                 return Vec::new();
+            }
+            if Self::is_row_value(bracketed) {
+                return vec![LintResult::new(
+                    Some(anchor.clone()),
+                    Vec::new(),
+                    None,
+                    None,
+                )];
             }
 
             let mut edits = vec![
