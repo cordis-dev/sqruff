@@ -28,8 +28,8 @@ pub struct LintResult {
     pub fixes: Vec<LintFix>,
     description: Option<String>,
     source: String,
-    // Safety checks can make an individual result unfixable even when its rule
-    // supports fixes. Preserve this after fixes are cleared or moved out.
+    // Set when a result has no fixes, including after safety checks clear them.
+    // Preserve this after fixes are moved out.
     unfixable: bool,
 }
 
@@ -282,8 +282,8 @@ pub fn crawl(
                     // Keep the warning, but discard the entire fix group so a
                     // structural rewrite cannot be applied only partially.
                     result.fixes.clear();
-                    result.unfixable = true;
                 }
+                result.unfixable |= result.fixes.is_empty();
                 on_violation(result);
             }
         });

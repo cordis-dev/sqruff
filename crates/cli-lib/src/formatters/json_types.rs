@@ -22,6 +22,7 @@ impl Diagnostic {
             severity: DiagnosticSeverity::Warning,
             source: Some("sqruff".to_string()),
             code,
+            fixable: value.fixable,
         }
     }
 }
@@ -67,6 +68,8 @@ pub(crate) struct Diagnostic {
     source: Option<String>,
     // The diagnostic's code, which might appear in the user interface.
     code: Option<String>,
+    /// Whether sqruff fix can fix this issue.
+    fixable: bool,
     // An optional property to describe the error code.
     // code_description: Option<CodeDescription>,
     // TODO Maybe implement

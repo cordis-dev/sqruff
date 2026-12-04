@@ -6,11 +6,11 @@ use serde_json::{Value, json};
 mod common;
 use common::sqruff_path;
 
-fn lint_range(sql: &[u8]) -> Value {
+fn lint(sql: &[u8], rules: &str) -> Vec<Value> {
     let temp = tempfile::tempdir().unwrap();
     fs::write(
         temp.path().join("report.cfg"),
-        "[sqruff]\ndialect = ansi\nrules = ST01\n",
+        format!("[sqruff]\ndialect = ansi\nrules = {rules}\n"),
     )
     .unwrap();
     fs::write(temp.path().join("query.sql"), sql).unwrap();
@@ -21,10 +21,32 @@ fn lint_range(sql: &[u8]) -> Value {
         .args(["lint", "--format", "json", "query.sql"])
         .assert()
         .code(1);
-    let results: Value = serde_json::from_slice(&assert.get_output().stdout).unwrap();
-    let diagnostics = results["query.sql"].as_array().unwrap();
+    let mut results: Value = serde_json::from_slice(&assert.get_output().stdout).unwrap();
+    let Value::Array(diagnostics) = results["query.sql"].take() else {
+        panic!("expected diagnostics for query.sql");
+    };
+    diagnostics
+}
+
+fn lint_range(sql: &[u8]) -> Value {
+    let diagnostics = lint(sql, "ST01");
     assert_eq!(diagnostics.len(), 1);
     diagnostics[0]["range"].clone()
+}
+
+#[test]
+fn reports_whether_each_issue_can_be_fixed() {
+    let diagnostics = lint(b"SELECT foo FROM bar JOIN baz;\n", "AM05,AM08");
+    let fixable: Vec<_> = diagnostics
+        .iter()
+        .map(|diagnostic| {
+            (
+                diagnostic["code"].as_str().unwrap(),
+                diagnostic["fixable"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(fixable, [("AM05", true), ("AM08", false)]);
 }
 
 #[test]
