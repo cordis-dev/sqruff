@@ -91,7 +91,7 @@ The following rules are available in this create. This list is generated from th
 | TQ09 | [tsql.variable_case](#tsqlvariable_case) | Variables should be used with the same case as they are declared. |  |
 | TQ10 | [tsql.delete_without_where](#tsqldelete_without_where) | DELETE without WHERE removes every row of the table. |  |
 | TQ11 | [tsql.update_without_where](#tsqlupdate_without_where) | UPDATE without WHERE changes every row of the table. |  |
-| TQ12 | [tsql.procedure_nocount](#tsqlprocedure_nocount) | Procedures and triggers should SET NOCOUNT ON before they change data. |  |
+| TQ12 | [tsql.procedure_nocount](#tsqlprocedure_nocount) | Procedures that return rows after changing data, and triggers that change data, should SET NOCOUNT ON. |  |
 | TQ13 | [tsql.truncated_definition](#tsqltruncated_definition) | INFORMATION_SCHEMA definition columns stop at 4000 characters. |  |
 
 ## Rule Details
@@ -3488,7 +3488,7 @@ the same file added earlier with `ALTER TABLE ... ADD`, and updates inside an
 
 ### tsql.procedure_nocount
 
-Procedures and triggers should SET NOCOUNT ON before they change data.
+Procedures that return rows after changing data, and triggers that change data, should SET NOCOUNT ON.
 
 **Code:** `TQ12`
 
@@ -3498,10 +3498,12 @@ Procedures and triggers should SET NOCOUNT ON before they change data.
 
 **Anti-pattern**
 
-Without `SET NOCOUNT ON`, every statement in a procedure or trigger sends a
-row count to the client. Row counts from a trigger are added to the caller's
-count, so an `UPDATE` of one row reports two, which breaks the row count
-checks that ORMs rely on.
+Without `SET NOCOUNT ON`, every data change in a procedure or trigger sends a
+row count message to the client. Row counts from a trigger are added to the
+caller's count, so an `UPDATE` of one row reports two, which breaks the row
+count checks that ORMs rely on. A procedure that changes data and then
+returns rows sends the row count first, so clients such as pyodbc and JDBC
+read it instead of the rows and fail with "No results" or "not a result set".
 
 ```sql
 CREATE TRIGGER dbo.OrdersAudit ON dbo.Orders AFTER UPDATE AS
@@ -3520,8 +3522,9 @@ BEGIN
 END
 ```
 
-Procedures that only read data are not reported. `SELECT ... INTO` counts as a
-change, and a change after `SET NOCOUNT OFF` is reported.
+Procedures that only change data, or only read it, are not reported.
+`SELECT ... INTO` counts as a change, `SELECT` into variables does not return
+rows, and `OUTPUT` or `FETCH` without `INTO` does.
 
 
 ### tsql.truncated_definition

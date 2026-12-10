@@ -8,22 +8,13 @@ test_fail_trigger:
     core:
       dialect: tsql
 
-test_fail_procedure:
-  fail_str: |
-    CREATE PROCEDURE dbo.p AS
-    BEGIN
-        UPDATE dbo.orders SET status = 1 WHERE id = 1;
-    END
-  configs:
-    core:
-      dialect: tsql
-
 test_fail_nocount_after_change:
   fail_str: |
     CREATE PROCEDURE dbo.p AS
     BEGIN
         DELETE FROM dbo.queue WHERE id = 1;
         SET NOCOUNT ON;
+        SELECT id FROM dbo.queue;
     END
   configs:
     core:
@@ -42,6 +33,7 @@ test_pass_nocount_first:
     CREATE PROCEDURE dbo.p AS
     BEGIN
         SET NOCOUNT ON;
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
         SELECT id FROM dbo.orders;
     END
   configs:
@@ -64,6 +56,7 @@ test_pass_assignment_before_nocount:
     BEGIN
         DECLARE @n INT = (SELECT COUNT(*) FROM dbo.orders);
         SET NOCOUNT ON;
+        DELETE FROM dbo.queue WHERE id = 1;
         SELECT @n;
     END
   configs:
@@ -77,6 +70,7 @@ test_fail_nocount_turned_off_before_change:
         SET NOCOUNT ON;
         SET NOCOUNT OFF;
         DELETE FROM dbo.t WHERE id = 1;
+        SELECT id FROM dbo.t;
     END
   configs:
     core:
@@ -89,6 +83,7 @@ test_pass_nocount_turned_off_after_changes:
         SET NOCOUNT ON;
         DELETE FROM dbo.t WHERE id = 1;
         SET NOCOUNT OFF;
+        SELECT id FROM dbo.t;
     END
   configs:
     core:
@@ -98,7 +93,214 @@ test_fail_select_into:
   fail_str: |
     CREATE PROCEDURE dbo.p AS
     BEGIN
-        SELECT id INTO dbo.copy FROM dbo.t;
+        SELECT id INTO #copy FROM dbo.t;
+        SELECT id FROM #copy;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_procedure_only_changes:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+        INSERT INTO dbo.history (id) SELECT id FROM dbo.orders;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_table_variable_then_select:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    DECLARE @ids TABLE (id INT);
+    INSERT INTO @ids (id) SELECT id FROM dbo.orders;
+    SELECT id FROM @ids;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_select_in_if_after_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+        IF @@ROWCOUNT = 0
+        BEGIN
+            SELECT 0 AS updated;
+        END
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_cte_select_after_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        DELETE FROM dbo.queue WHERE id = 1;
+        WITH c AS (SELECT id FROM dbo.queue) SELECT id FROM c;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_cte_change:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        DELETE FROM dbo.queue WHERE id = 1;
+        WITH c AS (SELECT id FROM dbo.queue) INSERT INTO dbo.history (id) SELECT id FROM c;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_variable_assignment_after_change:
+  pass_str: |
+    CREATE PROCEDURE dbo.p @n INT OUTPUT AS
+    BEGIN
+        DELETE FROM dbo.queue WHERE id = 1;
+        SELECT @n = COUNT(*) FROM dbo.queue;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_select_before_change:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        SELECT id FROM dbo.queue;
+        DELETE FROM dbo.queue WHERE id = 1;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_output_after_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+        DELETE FROM dbo.queue OUTPUT deleted.id WHERE id = 1;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_output_into_after_change:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+        DELETE FROM dbo.queue OUTPUT deleted.id INTO dbo.history (id) WHERE id = 1;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_trigger_nocount_first:
+  pass_str: |
+    CREATE TRIGGER dbo.audit ON dbo.orders AFTER UPDATE AS
+    BEGIN
+        SET NOCOUNT ON;
+        INSERT INTO dbo.history (id) SELECT id FROM inserted;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_union_after_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        DELETE FROM dbo.queue WHERE id = 1;
+        SELECT id FROM dbo.queue UNION SELECT id FROM dbo.history;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_cte_union_after_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        DELETE FROM dbo.queue WHERE id = 1;
+        WITH c AS (SELECT id FROM dbo.queue) SELECT id FROM c UNION SELECT id FROM dbo.history;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_trigger_select_into_union:
+  fail_str: |
+    CREATE TRIGGER dbo.audit ON dbo.orders AFTER UPDATE AS
+    SELECT id INTO #changed FROM inserted UNION ALL SELECT id FROM deleted;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_merge_output_after_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+        MERGE dbo.t USING dbo.s ON t.id = s.id
+        WHEN MATCHED THEN UPDATE SET v = s.v
+        OUTPUT $action, inserted.id;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_merge_output_into_after_change:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+        MERGE dbo.t USING dbo.s ON t.id = s.id
+        WHEN MATCHED THEN UPDATE SET v = s.v
+        OUTPUT inserted.id INTO dbo.history (id);
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_bracketed_select_after_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+        (SELECT id FROM dbo.orders);
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_fetch_after_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        DECLARE c CURSOR FOR SELECT id FROM dbo.orders;
+        OPEN c;
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+        FETCH NEXT FROM c;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_fetch_into_after_change:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        DECLARE @id INT;
+        DECLARE c CURSOR FOR SELECT id FROM dbo.orders;
+        OPEN c;
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+        FETCH NEXT FROM c INTO @id;
     END
   configs:
     core:
