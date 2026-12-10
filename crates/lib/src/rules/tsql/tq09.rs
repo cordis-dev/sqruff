@@ -1,6 +1,7 @@
 use hashbrown::{HashMap, HashSet};
 use sqruff_lib_core::dialects::init::DialectKind;
 use sqruff_lib_core::dialects::syntax::{SyntaxKind, SyntaxSet};
+use sqruff_lib_core::lint_fix::LintFix;
 use sqruff_lib_core::parser::segments::ErasedSegment;
 
 use super::code_children;
@@ -48,6 +49,10 @@ Use the declared case everywhere.
 DECLARE @Total INT = 0;
 SELECT @Total;
 ```
+
+The fix changes the variable to the declared case. When the batch declares
+the name in more than one case, such as `@Total` and `@TOTAL`, the variable
+is reported without a fix: which one was meant is unclear.
 "#
     }
 
@@ -93,10 +98,12 @@ SELECT @Total;
         // variables.
         let mut declared_names: HashMap<String, Vec<&str>> = HashMap::new();
         for declaration in &declarations {
-            declared_names
+            let spellings = declared_names
                 .entry(declaration.raw().to_lowercase())
-                .or_default()
-                .push(declaration.raw());
+                .or_default();
+            if !spellings.contains(&declaration.raw().as_str()) {
+                spellings.push(declaration.raw());
+            }
         }
         let skipped = declarations
             .iter()
@@ -111,9 +118,25 @@ SELECT @Total;
                 let spellings = declared_names.get(&variable.raw().to_lowercase())?;
                 let declared = spellings[0];
                 (!spellings.contains(&variable.raw().as_str())).then(|| {
+                    // Same variable on a case-insensitive server; on a case-sensitive one
+                    // the code fails today, and the fix makes it use the declared variable.
+                    let fixes = (spellings.len() == 1)
+                        .then(|| {
+                            LintFix::replace(
+                                variable.clone(),
+                                vec![variable.edit(
+                                    context.tables.next_id(),
+                                    Some(declared.to_owned()),
+                                    None,
+                                )],
+                                None,
+                            )
+                        })
+                        .into_iter()
+                        .collect();
                     LintResult::new(
                         Some(variable.clone()),
-                        Vec::new(),
+                        fixes,
                         Some(format!(
                             "{} is declared as {declared}; a case-sensitive server rejects the different case.",
                             variable.raw()
@@ -123,6 +146,10 @@ SELECT @Total;
                 })
             })
             .collect()
+    }
+
+    fn is_fix_compatible(&self) -> bool {
+        true
     }
 
     fn crawl_behaviour(&self) -> Crawler {

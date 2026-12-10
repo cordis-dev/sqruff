@@ -4,6 +4,9 @@ test_fail_declared_variable:
   fail_str: |
     DECLARE @Total INT = 0;
     SELECT @total;
+  fix_str: |
+    DECLARE @Total INT = 0;
+    SELECT @Total;
   configs:
     core:
       dialect: tsql
@@ -12,6 +15,9 @@ test_fail_procedure_parameter:
   fail_str: |
     CREATE PROCEDURE dbo.p @Id INT AS
     SELECT @id;
+  fix_str: |
+    CREATE PROCEDURE dbo.p @Id INT AS
+    SELECT @Id;
   configs:
     core:
       dialect: tsql
@@ -20,6 +26,9 @@ test_fail_bracketed_procedure_parameter:
   fail_str: |
     CREATE PROCEDURE dbo.p (@Id INT) AS
     SELECT @id;
+  fix_str: |
+    CREATE PROCEDURE dbo.p (@Id INT) AS
+    SELECT @Id;
   configs:
     core:
       dialect: tsql
@@ -30,6 +39,11 @@ test_fail_function_parameter:
     BEGIN
         RETURN @value;
     END
+  fix_str: |
+    CREATE FUNCTION dbo.f (@Value INT) RETURNS INT AS
+    BEGIN
+        RETURN @Value;
+    END
   configs:
     core:
       dialect: tsql
@@ -38,6 +52,9 @@ test_fail_table_variable:
   fail_str: |
     DECLARE @Rows TABLE (id INT);
     SELECT id FROM @rows;
+  fix_str: |
+    DECLARE @Rows TABLE (id INT);
+    SELECT id FROM @Rows;
   configs:
     core:
       dialect: tsql
@@ -92,6 +109,23 @@ test_fail_function_return_table_case:
         INSERT INTO @result (id) VALUES (1);
         RETURN;
     END
+  fix_str: |
+    CREATE FUNCTION dbo.f() RETURNS @Result TABLE (id INT) AS
+    BEGIN
+        INSERT INTO @Result (id) VALUES (1);
+        RETURN;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_ambiguous_declarations:
+  # On a case-sensitive server @Total and @TOTAL are two variables: no fix guesses which.
+  fail_str: |
+    DECLARE @Total INT;
+    DECLARE @TOTAL INT;
+    SELECT @total;
+  expect_no_fix: true
   configs:
     core:
       dialect: tsql

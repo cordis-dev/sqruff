@@ -1,8 +1,12 @@
+use std::rc::Rc;
+
 use hashbrown::HashMap;
 use sqruff_lib_core::dialects::init::DialectKind;
 use sqruff_lib_core::dialects::syntax::{SyntaxKind, SyntaxSet};
+use sqruff_lib_core::lint_fix::LintFix;
+use sqruff_lib_core::parser::segments::ErasedSegment;
 
-use super::{direct_table_reference, has_keyword, table_reference_parts};
+use super::{direct_table_reference, identifier_name, table_reference_parts};
 use crate::core::config::Value;
 use crate::core::rules::context::RuleContext;
 use crate::core::rules::crawlers::{Crawler, SegmentSeekerCrawler};
@@ -48,6 +52,10 @@ CREATE TABLE #orders (
     id INT PRIMARY KEY
 );
 ```
+
+The fix removes `CONSTRAINT` and the name. It leaves the constraint alone when
+its name appears anywhere else in the file, such as in a later
+`DROP CONSTRAINT` or in dynamic SQL, which would stop working without it.
 "#
     }
 
@@ -68,8 +76,7 @@ CREATE TABLE #orders (
         if !is_local_temp_table {
             return Vec::new();
         }
-
-        context
+        let named_constraints: Vec<_> = context
             .segment
             .recursive_crawl(
                 const {
@@ -83,16 +90,35 @@ CREATE TABLE #orders (
                 false,
             )
             .into_iter()
-            .filter(|constraint| has_keyword(constraint, "CONSTRAINT"))
-            .map(|constraint| {
+            .filter_map(|constraint| {
+                let keyword = constraint
+                    .segments()
+                    .iter()
+                    .position(|child| child.is_keyword("CONSTRAINT"))?;
+                Some((constraint, keyword))
+            })
+            .collect();
+        if named_constraints.is_empty() {
+            return Vec::new();
+        }
+
+        let file_text = file_text(context);
+        named_constraints
+            .into_iter()
+            .map(|(constraint, keyword)| {
+                let fixes = remove_name(&constraint, keyword, &file_text);
                 LintResult::new(
                     Some(constraint),
-                    Vec::new(),
+                    fixes,
                     Some(self.description().into()),
                     None,
                 )
             })
             .collect()
+    }
+
+    fn is_fix_compatible(&self) -> bool {
+        true
     }
 
     fn crawl_behaviour(&self) -> Crawler {
@@ -106,4 +132,91 @@ CREATE TABLE #orders (
         )
         .into()
     }
+}
+
+/// What the reference check searches, collected once per pass.
+#[derive(Clone)]
+struct FileText {
+    /// The id and lowercased text of every token in the rendered file.
+    tokens: Rc<[(u32, String)]>,
+    /// The lowercased source, when templating changed it: template code that was not
+    /// rendered, such as a skipped `{% if %}` branch, can still use the name.
+    source: Option<Rc<str>>,
+}
+
+fn file_text(context: &RuleContext) -> FileText {
+    if let Some(text) = context.try_get::<FileText>() {
+        return text;
+    }
+    let file = context.parent_stack.first().unwrap_or(&context.segment);
+    let tokens = file
+        .get_raw_segments()
+        .iter()
+        .map(|token| (token.id(), token.raw().to_lowercase()))
+        .collect();
+    let source = context
+        .templated_file
+        .as_ref()
+        .filter(|templated| {
+            templated
+                .templated_str
+                .as_ref()
+                .is_some_and(|rendered| *rendered != templated.source_str)
+        })
+        .map(|templated| templated.source_str.to_lowercase().into());
+    let text = FileText { tokens, source };
+    context.set(text.clone());
+    text
+}
+
+/// Deletes `CONSTRAINT name` and the whitespace around the name. Nothing is deleted when
+/// the name appears anywhere else in the file, even in a string or a comment: a reference
+/// such as `DROP CONSTRAINT name` or dynamic SQL would break without it.
+///
+/// `keyword` is the index of `CONSTRAINT` among the constraint's children.
+fn remove_name(constraint: &ErasedSegment, keyword: usize, file: &FileText) -> Vec<LintFix> {
+    let children = constraint.segments();
+    let Some(name) = (keyword + 1..children.len()).find(|&i| children[i].is_code()) else {
+        return Vec::new();
+    };
+    // Deleting the newline after a `--` comment here would pull the rest into the comment.
+    if children[keyword + 1..name]
+        .iter()
+        .any(ErasedSegment::is_comment)
+    {
+        return Vec::new();
+    }
+
+    let name_tokens = children[name].get_raw_segments();
+    let Some(name_text) = name_tokens
+        .iter()
+        .rfind(|token| token.is_code())
+        .map(identifier_name)
+    else {
+        return Vec::new();
+    };
+    // These are written doubled inside brackets, quotes or string literals, so a reference
+    // would not contain the name as written here.
+    if name_text.contains([']', '"', '\'']) {
+        return Vec::new();
+    }
+    let is_referenced = file.tokens.iter().any(|(id, text)| {
+        !name_tokens.iter().any(|own| own.id() == *id) && text.contains(&name_text)
+    }) || file
+        .source
+        .as_ref()
+        .is_some_and(|source| source.matches(name_text.as_str()).nth(1).is_some());
+    if is_referenced {
+        return Vec::new();
+    }
+
+    let trailing_whitespace = children[name + 1..]
+        .iter()
+        .take_while(|child| child.is_whitespace() || child.is_meta())
+        .count();
+    children[keyword..=name + trailing_whitespace]
+        .iter()
+        .filter(|child| child.is_code() || child.is_whitespace())
+        .map(|child| LintFix::delete(child.clone()))
+        .collect()
 }

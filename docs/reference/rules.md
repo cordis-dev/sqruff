@@ -3327,7 +3327,7 @@ Constraints on temporary tables should not be named.
 
 **Groups:** `all`, `tsql`
 
-**Fixable:** No
+**Fixable:** Yes
 
 **Anti-pattern**
 
@@ -3351,6 +3351,10 @@ CREATE TABLE #orders (
     id INT PRIMARY KEY
 );
 ```
+
+The fix removes `CONSTRAINT` and the name. It leaves the constraint alone when
+its name appears anywhere else in the file, such as in a later
+`DROP CONSTRAINT` or in dynamic SQL, which would stop working without it.
 
 
 ### tsql.non_unicode_string
@@ -3390,7 +3394,7 @@ Variables should be used with the same case as they are declared.
 
 **Groups:** `all`, `tsql`
 
-**Fixable:** No
+**Fixable:** Yes
 
 **Anti-pattern**
 
@@ -3411,6 +3415,10 @@ Use the declared case everywhere.
 DECLARE @Total INT = 0;
 SELECT @Total;
 ```
+
+The fix changes the variable to the declared case. When the batch declares
+the name in more than one case, such as `@Total` and `@TOTAL`, the variable
+is reported without a fix: which one was meant is unclear.
 
 
 ### tsql.delete_without_where

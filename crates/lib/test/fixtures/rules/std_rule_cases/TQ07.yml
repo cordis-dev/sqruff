@@ -3,6 +3,8 @@ rule: TQ07
 test_fail_column_constraint:
   fail_str: |
     CREATE TABLE #orders (id INT CONSTRAINT PK_orders PRIMARY KEY);
+  fix_str: |
+    CREATE TABLE #orders (id INT PRIMARY KEY);
   configs:
     core:
       dialect: tsql
@@ -10,6 +12,8 @@ test_fail_column_constraint:
 test_fail_table_constraint:
   fail_str: |
     CREATE TABLE #orders (id INT, CONSTRAINT PK_orders PRIMARY KEY (id));
+  fix_str: |
+    CREATE TABLE #orders (id INT, PRIMARY KEY (id));
   configs:
     core:
       dialect: tsql
@@ -17,6 +21,8 @@ test_fail_table_constraint:
 test_fail_default_constraint:
   fail_str: |
     CREATE TABLE #orders (id INT, status INT CONSTRAINT DF_status DEFAULT 0);
+  fix_str: |
+    CREATE TABLE #orders (id INT, status INT DEFAULT 0);
   configs:
     core:
       dialect: tsql
@@ -24,6 +30,8 @@ test_fail_default_constraint:
 test_fail_alter_table:
   fail_str: |
     ALTER TABLE #orders ADD CONSTRAINT PK_orders PRIMARY KEY (id);
+  fix_str: |
+    ALTER TABLE #orders ADD PRIMARY KEY (id);
   configs:
     core:
       dialect: tsql
@@ -31,6 +39,8 @@ test_fail_alter_table:
 test_fail_alter_table_default_constraint:
   fail_str: |
     ALTER TABLE #orders ADD CONSTRAINT DF_status DEFAULT 0 FOR status;
+  fix_str: |
+    ALTER TABLE #orders ADD DEFAULT 0 FOR status;
   configs:
     core:
       dialect: tsql
@@ -63,3 +73,102 @@ test_pass_global_temp_table:
   configs:
     core:
       dialect: tsql
+
+test_fail_multiline_bracketed_name:
+  fail_str: |
+    CREATE TABLE #orders (
+        id INT CONSTRAINT [PK_orders]
+            PRIMARY KEY,
+        status INT
+    );
+  fix_str: |
+    CREATE TABLE #orders (
+        id INT PRIMARY KEY,
+        status INT
+    );
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_name_dropped_later:
+  # Removing the name would break the DROP.
+  fail_str: |
+    CREATE TABLE #orders (id INT CONSTRAINT PK_orders PRIMARY KEY);
+    ALTER TABLE #orders DROP CONSTRAINT PK_orders;
+  expect_no_fix: true
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_name_in_dynamic_sql:
+  fail_str: |
+    CREATE TABLE #orders (id INT CONSTRAINT PK_orders PRIMARY KEY);
+    EXEC (N'ALTER TABLE #orders DROP CONSTRAINT [pk_orders]');
+  expect_no_fix: true
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_comment_before_name:
+  # Deleting the newline after the comment would move PRIMARY KEY into it.
+  fail_str: |
+    CREATE TABLE #orders (
+        id INT CONSTRAINT -- primary key
+            PK_orders PRIMARY KEY,
+        status INT
+    );
+  expect_no_fix: true
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_escaped_quote_in_name_not_fixed:
+  # The reference doubles the quote, so it does not contain the name as written.
+  fail_str: |
+    CREATE TABLE #t (id INT CONSTRAINT "PK""x" PRIMARY KEY);
+    ALTER TABLE #t DROP CONSTRAINT "PK""x";
+  expect_no_fix: true
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_quote_in_name_used_in_string_not_fixed:
+  fail_str: |
+    CREATE TABLE #t (id INT CONSTRAINT [it's] PRIMARY KEY);
+    EXEC (N'ALTER TABLE #t DROP CONSTRAINT [it''s]');
+  expect_no_fix: true
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_name_only_in_template_source_not_fixed:
+  # The name is in the source but not in the rendered SQL, as in a skipped
+  # `{% if %}` branch; the check must search the source too.
+  fail_str: |
+    CREATE TABLE #o (id INT CONSTRAINT PK_o PRIMARY KEY);
+    SELECT ${PK_o_keep};
+  expect_no_fix: true
+  configs:
+    core:
+      dialect: tsql
+      templater: placeholder
+    templater:
+      placeholder:
+        param_style: dollar
+        PK_o_keep: 1
+
+test_fail_templated_file_still_fixed:
+  fail_str: |
+    CREATE TABLE #o (id INT CONSTRAINT PK_o PRIMARY KEY);
+    SELECT ${value};
+  fix_str: |
+    CREATE TABLE #o (id INT PRIMARY KEY);
+    SELECT ${value};
+  configs:
+    core:
+      dialect: tsql
+      templater: placeholder
+    templater:
+      placeholder:
+        param_style: dollar
+        value: 1

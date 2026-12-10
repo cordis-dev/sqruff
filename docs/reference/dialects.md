@@ -7406,7 +7406,7 @@ T-SQL dialect for Microsoft SQL Server and Azure SQL.
 ```
 
 <details>
-<summary>Segment types (339)</summary>
+<summary>Segment types (341)</summary>
 <ul>
 <li><code>action_parameter</code></li>
 <li><code>aggregate_order_by_clause</code></li>
@@ -7450,6 +7450,7 @@ T-SQL dialect for Microsoft SQL Server and Azure SQL.
 <li><code>bracketed</code></li>
 <li><code>bracketed_arguments</code></li>
 <li><code>bracketed_index_column_list_grammar</code></li>
+<li><code>break_statement</code></li>
 <li><code>caret</code></li>
 <li><code>case_expression</code></li>
 <li><code>cast_expression</code></li>
@@ -7471,6 +7472,7 @@ T-SQL dialect for Microsoft SQL Server and Azure SQL.
 <li><code>computed_column_definition</code></li>
 <li><code>connection_constraint_grammar</code></li>
 <li><code>containstable_segment</code></li>
+<li><code>continue_statement</code></li>
 <li><code>copy_into_table_statement</code></li>
 <li><code>create_columnstore_index_statement</code></li>
 <li><code>create_credential_statement</code></li>
