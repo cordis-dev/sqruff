@@ -610,8 +610,9 @@ threads = 4
 
     #[test]
     fn test_global_library_path_takes_precedence() {
-        // A global `library_path` overrides the templater-specific value. An
-        // absolute path is used so it is not rewritten relative to a config file.
+        // A global `library_path` overrides the templater-specific value. Without a
+        // config file, paths are kept as written, even `/global_library`, which is
+        // relative on Windows.
         let source = r"
 [sqruff]
 templater = jinja

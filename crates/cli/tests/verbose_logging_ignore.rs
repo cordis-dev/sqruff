@@ -1,15 +1,15 @@
+//! Tests for verbose logging behavior when ignore patterns are applied.
+//!
+//! These tests verify that sqruff properly logs ignore behavior when verbose mode is enabled.
+//! The tests check different verbosity levels and ensure that ignored directories and files
+//! are logged appropriately with the specific patterns that caused the exclusion.
+
 use assert_cmd::Command;
 use std::fs;
 use tempfile::TempDir;
 
 mod common;
 use common::sqruff_path;
-
-/// Tests for verbose logging behavior when ignore patterns are applied.
-///
-/// These tests verify that sqruff properly logs ignore behavior when verbose mode is enabled.
-/// The tests check different verbosity levels and ensure that ignored directories and files
-/// are logged appropriately with the specific patterns that caused the exclusion.
 
 /// Test that ignored directories are logged when verbose mode is enabled
 #[test]

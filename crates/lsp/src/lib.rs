@@ -544,7 +544,7 @@ fn file_uri_to_path(uri: &Uri) -> Option<PathBuf> {
     let path = percent_decode(path)?;
 
     #[cfg(target_os = "windows")]
-    {
+    let path = {
         let path = if path.starts_with('/')
             && path
                 .as_bytes()
@@ -556,13 +556,10 @@ fn file_uri_to_path(uri: &Uri) -> Option<PathBuf> {
             path.as_str()
         };
 
-        return Some(PathBuf::from(path.replace('/', "\\")));
-    }
+        path.replace('/', "\\")
+    };
 
-    #[cfg(not(target_os = "windows"))]
-    {
-        Some(PathBuf::from(path))
-    }
+    Some(PathBuf::from(path))
 }
 
 fn percent_decode(input: &str) -> Option<String> {
@@ -691,7 +688,12 @@ mod tests {
 
     fn path_to_uri(path: &Path) -> Uri {
         let path = path.canonicalize().unwrap();
-        let path = path.to_string_lossy().replace('\\', "/");
+        let path = path.to_string_lossy();
+        // Windows canonical paths start with `\\?\`, whose `?` would start the URI's query.
+        let path = path
+            .strip_prefix(r"\\?\")
+            .unwrap_or(&path)
+            .replace('\\', "/");
         let uri = if cfg!(windows) {
             format!("file:///{path}")
         } else {

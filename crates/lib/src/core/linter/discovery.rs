@@ -32,7 +32,17 @@ fn absolute_path(path: &Path) -> PathBuf {
     } else {
         helpers::normalize(&std::env::current_dir().unwrap().join(path))
     };
-    std::fs::canonicalize(&absolute).unwrap_or(absolute)
+    // Canonicalize the longest part that exists, so a file that does not exist yet still
+    // lies under the canonical ignore-file roots (`\\?\` on Windows, resolved symlinks).
+    for existing in absolute.ancestors() {
+        if let Ok(canonical) = std::fs::canonicalize(existing) {
+            return match absolute.strip_prefix(existing) {
+                Ok(rest) if !rest.as_os_str().is_empty() => canonical.join(rest),
+                _ => canonical,
+            };
+        }
+    }
+    absolute
 }
 
 fn config_search_directories(target_path: &Path, working_path: &Path) -> Vec<PathBuf> {
@@ -588,7 +598,11 @@ mod tests {
         );
 
         assert!(ignored.is_empty());
-        assert_eq!(included, [included_path]);
+        // Discovery returns paths with the native separator.
+        let included_path = PathBuf::from(included_path)
+            .components()
+            .collect::<PathBuf>();
+        assert_eq!(included, [included_path.to_string_lossy()]);
     }
 
     // test__linter__path_from_paths__not_exist

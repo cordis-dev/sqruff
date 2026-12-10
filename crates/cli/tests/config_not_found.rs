@@ -2,12 +2,11 @@ use assert_cmd::Command;
 use expect_test::expect_file;
 
 mod common;
-use common::{manifest_dir, sqruff_path};
+use common::{manifest_dir, replace_test_dir, sqruff_path};
 
 #[test]
 fn config_not_found_lint() {
-    let mut lint_dir = manifest_dir();
-    lint_dir.push("tests/config_not_found");
+    let lint_dir = manifest_dir().join("tests").join("config_not_found");
 
     let entry_path = lint_dir.as_path().join("example.sql");
     let config_path = lint_dir.as_path().join("non_existant.cfg");
@@ -44,9 +43,8 @@ fn config_not_found_lint() {
     let stdout_str = std::str::from_utf8(&output.stdout).unwrap();
     let exit_code_str = output.status.code().unwrap().to_string();
 
-    let test_dir_str = lint_dir.to_string_lossy().to_string();
-    let stderr_normalized: String = stderr_str.replace(&test_dir_str, "tests/config_not_found");
-    let stdout_normalized: String = stdout_str.replace(&test_dir_str, "tests/config_not_found");
+    let stderr_normalized = replace_test_dir(stderr_str, &lint_dir, "tests/config_not_found");
+    let stdout_normalized = replace_test_dir(stdout_str, &lint_dir, "tests/config_not_found");
 
     expect_file![expected_output_path_stderr].assert_eq(&stderr_normalized);
     expect_file![expected_output_path_stdout].assert_eq(&stdout_normalized);

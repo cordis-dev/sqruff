@@ -115,7 +115,12 @@ fn ignore_local_config_still_loads_explicit_config_for_stdin() {
 
 fn lsp_format(mut command: Command, workspace: &std::path::Path) -> String {
     let workspace = workspace.canonicalize().unwrap();
-    let path = workspace.to_string_lossy().replace('\\', "/");
+    let path = workspace.to_string_lossy();
+    // Windows canonical paths start with `\\?\`, whose `?` would start the URI's query.
+    let path = path
+        .strip_prefix(r"\\?\")
+        .unwrap_or(&path)
+        .replace('\\', "/");
     let root_uri = if cfg!(windows) {
         format!("file:///{path}")
     } else {

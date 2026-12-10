@@ -581,8 +581,12 @@ impl ConfigLoader {
             .map(|path| std::path::absolute(path).unwrap())
             .unwrap_or_else(|| std::env::current_dir().unwrap());
 
-        if !given_path.is_dir() {
-            given_path = given_path.parent().unwrap().into();
+        // A root that is not a directory, such as a bare `\\` from an odd editor URI, has no
+        // parent: search from the root itself.
+        if !given_path.is_dir()
+            && let Some(parent) = given_path.parent()
+        {
+            given_path = parent.into();
         }
 
         let resolve = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
@@ -602,13 +606,15 @@ impl ConfigLoader {
             }
             // SQLFluff also loads ancestors between home (or its common ancestor
             // with the target) and the target, including projects outside home.
-            if let Some(common) = common_path::common_path(&given_path, &home_path)
-                && common != given_path
-            {
+            // On Windows a target on another drive shares no ancestor with home,
+            // so its ancestors below the drive root are loaded, as they are below `/`
+            // elsewhere.
+            let common = common_path::common_path(&given_path, &home_path);
+            if common.as_ref() != Some(&given_path) {
                 let mut ancestors: Vec<_> = given_path
                     .ancestors()
                     .skip(1)
-                    .take_while(|path| **path != common)
+                    .take_while(|path| path.parent().is_some() && Some(*path) != common.as_deref())
                     .map(resolve)
                     .collect();
                 ancestors.reverse();
@@ -1573,7 +1579,11 @@ fn resolve_relative_config_path(mut value: Value, config_path: Option<&Path>) ->
     };
     let path = PathBuf::from(raw);
     if !path.is_absolute() {
-        let config_path = config_path.unwrap().parent().unwrap();
+        // Config from a string, such as editor settings or the playground, has no file to
+        // resolve against: keep the path as written.
+        let Some(config_path) = config_path.and_then(Path::parent) else {
+            return value;
+        };
         let current_dir = std::env::current_dir().unwrap();
         let config_path = current_dir.join(config_path);
         let config_path = std::path::absolute(config_path).unwrap();
@@ -1668,6 +1678,25 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
+    fn test_from_source_without_path_keeps_relative_values() {
+        let config = FluffConfig::from_source(
+            "[sqruff:templater:dbt]\nproject_dir = target\n\
+             [sqruff:templater:jinja]\nloader_search_path = search_a, search_b/subdir\n",
+            None,
+        );
+
+        let templater = config.get_section("templater");
+        assert_eq!(templater["dbt"]["project_dir"].as_string(), Some("target"));
+        let search_paths = templater["jinja"]["loader_search_path"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|path| path.as_string().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(search_paths, ["search_a", "search_b/subdir"]);
+    }
+
+    #[test]
     fn test_from_source_with_path_resolves_relative_values() {
         let config = FluffConfig::from_source(
             "[sqruff]\ndialect = snowflake\n\
@@ -1676,11 +1705,18 @@ mod tests {
         );
 
         assert_eq!(config.dialect_kind(), DialectKind::Snowflake);
-        let expected = std::env::current_dir().unwrap().join("project/target");
+        let expected = std::env::current_dir()
+            .unwrap()
+            .join(native_path("project/target"));
         assert_eq!(
             config.get_section("templater")["dbt"]["project_dir"].as_string(),
             expected.to_str(),
         );
+    }
+
+    /// A `/`-separated relative path with the native separator, as config values resolve to.
+    fn native_path(path: &str) -> PathBuf {
+        Path::new(path).components().collect()
     }
 
     fn temp_config_dir(name: &str) -> PathBuf {
@@ -2373,7 +2409,7 @@ loader_search_path = search_a, search_b/subdir
                 config_path
                     .parent()
                     .unwrap()
-                    .join("search_b/subdir")
+                    .join(native_path("search_b/subdir"))
                     .to_string_lossy()
                     .to_string(),
             ]
@@ -2428,7 +2464,7 @@ exclude_macros_from_path = macros/excluded, shared/ignored.sql
                     config_path
                         .parent()
                         .unwrap()
-                        .join(path)
+                        .join(native_path(path))
                         .to_string_lossy()
                         .to_string()
                 })
@@ -2524,7 +2560,7 @@ loader_search_path = ["search_a", "search_b/subdir"]
                 config_path
                     .parent()
                     .unwrap()
-                    .join("search_b/subdir")
+                    .join(native_path("search_b/subdir"))
                     .to_string_lossy()
                     .as_ref()
             )
@@ -2592,7 +2628,7 @@ line_position = "trailing"
 [sqruff:templater:jinja:context]
 namespace.projectname = test
 namespace.count = 42
-namespace.ratio = 3.14
+namespace.ratio = 2.5
 namespace.enabled = true
 namespace.disabled = false
 namespace.nullable = none
@@ -2608,7 +2644,7 @@ simple_key = simple_value
             Some("test")
         );
         assert_eq!(context["namespace"]["count"].as_int(), Some(42));
-        assert_eq!(context["namespace"]["ratio"], Value::Float(3.14));
+        assert_eq!(context["namespace"]["ratio"], Value::Float(2.5));
         assert_eq!(context["namespace"]["enabled"].as_bool(), Some(true));
         assert_eq!(context["namespace"]["disabled"].as_bool(), Some(false));
         assert!(context["namespace"]["nullable"].is_none());

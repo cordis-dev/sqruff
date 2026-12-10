@@ -2,15 +2,15 @@ use assert_cmd::Command;
 use expect_test::expect_file;
 
 mod common;
-use common::{manifest_dir, sqruff_path};
+use common::{manifest_dir, replace_test_dir, sqruff_path};
 
 #[test]
 fn configure_rule() {
     let cargo_folder = manifest_dir();
 
-    let sql_path = cargo_folder.join("tests/configure_rule/_example.sql");
+    let file_dir = cargo_folder.join("tests").join("configure_rule");
 
-    let file_dir = cargo_folder.join("tests/configure_rule");
+    let sql_path = file_dir.join("_example.sql");
 
     // Find all .cfg files in configure_rule folder
     // Lint with all the config files
@@ -60,9 +60,8 @@ fn configure_rule() {
         let stdout_str = std::str::from_utf8(&output.stdout).unwrap();
         let exit_code_str = output.status.code().unwrap().to_string();
 
-        let test_dir_str = file_dir.to_string_lossy().to_string();
-        let stderr_normalized: String = stderr_str.replace(&test_dir_str, "tests/configure_rule");
-        let stdout_normalized: String = stdout_str.replace(&test_dir_str, "tests/configure_rule");
+        let stderr_normalized = replace_test_dir(stderr_str, &file_dir, "tests/configure_rule");
+        let stdout_normalized = replace_test_dir(stdout_str, &file_dir, "tests/configure_rule");
 
         expect_file![expected_output_path_stderr].assert_eq(&stderr_normalized);
         expect_file![expected_output_path_stdout].assert_eq(&stdout_normalized);
