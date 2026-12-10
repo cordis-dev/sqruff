@@ -26,6 +26,8 @@ strip = true
 
 [profile.dev]
 debug = false
+# The rules suite runs in 6s instead of 62s; rebuilds after an edit are no slower.
+opt-level = 1
 
 # Optimized binary for checking rule fixtures; fat LTO would rebuild the whole binary on every edit.
 [profile.verify]
