@@ -51,6 +51,19 @@ BEGIN
     SELECT * FROM Table2;
 END
 ```
+
+The body runs to the end of the batch, not to the `END` of its first block.
+Statements after that block are still part of the procedure and run on every
+call, which usually means a `GO` is missing. They are reported without a fix.
+
+```sql
+CREATE PROCEDURE Reporting.MultipleStatements
+AS
+BEGIN
+    SELECT * FROM Table1;
+END
+SELECT * FROM Table2; -- part of the procedure
+```
 "#
     }
 
@@ -84,23 +97,44 @@ END
             return Vec::new();
         }
 
-        let first_statement_is_begin_end = statements[0]
-            .segments()
-            .first()
-            .is_some_and(|segment| segment.is_type(SyntaxKind::BeginEndBlock));
+        let first_block =
+            statements[0]
+                .segments()
+                .first()
+                .and_then(|segment| match segment.get_type() {
+                    SyntaxKind::BeginEndBlock | SyntaxKind::AtomicBeginEndBlock => {
+                        Some("BEGIN...END")
+                    }
+                    SyntaxKind::TryCatch => Some("TRY...CATCH"),
+                    _ => None,
+                });
+        // The fix inserts bare BEGIN and END keywords, and the fix loop lints that tree
+        // again without parsing it, so they never form a BEGIN...END block node there.
         let body_is_begin_end = procedure_statement
             .segments()
             .iter()
             .find(|segment| !segment.is_meta() && !segment.is_whitespace())
-            .is_some_and(|segment| segment.raw().eq_ignore_ascii_case("BEGIN"))
+            .is_some_and(|segment| segment.is_keyword("BEGIN"))
             && procedure_statement
                 .segments()
                 .iter()
                 .rev()
                 .find(|segment| !segment.is_meta() && !segment.is_whitespace())
-                .is_some_and(|segment| segment.raw().eq_ignore_ascii_case("END"));
-        if first_statement_is_begin_end || body_is_begin_end {
+                .is_some_and(|segment| segment.is_keyword("END"));
+        if body_is_begin_end {
             return Vec::new();
+        }
+        if let Some(block) = first_block {
+            // Usually a missing GO. Wrapping them in BEGIN/END would hide that, so no fix.
+            return vec![LintResult::new(
+                Some(statements[1].clone()),
+                Vec::new(),
+                Some(format!(
+                    "Statements after the {block} block are still part of the procedure. \
+                     Add GO before them if they should run separately."
+                )),
+                None,
+            )];
         }
 
         let first_statement = statements.first().unwrap().clone();

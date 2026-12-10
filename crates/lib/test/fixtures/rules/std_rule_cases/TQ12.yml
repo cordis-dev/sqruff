@@ -1,0 +1,105 @@
+rule: TQ12
+
+test_fail_trigger:
+  fail_str: |
+    CREATE TRIGGER dbo.audit ON dbo.orders AFTER UPDATE AS
+    INSERT INTO dbo.history (id) SELECT id FROM inserted;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_procedure:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        UPDATE dbo.orders SET status = 1 WHERE id = 1;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_nocount_after_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        DELETE FROM dbo.queue WHERE id = 1;
+        SET NOCOUNT ON;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_read_only:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    SELECT id FROM dbo.orders;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_nocount_first:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        SET NOCOUNT ON;
+        SELECT id FROM dbo.orders;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_no_queries:
+  pass_str: |
+    CREATE PROCEDURE dbo.p @x INT AS
+    BEGIN
+        RETURN @x;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_assignment_before_nocount:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        DECLARE @n INT = (SELECT COUNT(*) FROM dbo.orders);
+        SET NOCOUNT ON;
+        SELECT @n;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_nocount_turned_off_before_change:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        SET NOCOUNT ON;
+        SET NOCOUNT OFF;
+        DELETE FROM dbo.t WHERE id = 1;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_nocount_turned_off_after_changes:
+  pass_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        SET NOCOUNT ON;
+        DELETE FROM dbo.t WHERE id = 1;
+        SET NOCOUNT OFF;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_select_into:
+  fail_str: |
+    CREATE PROCEDURE dbo.p AS
+    BEGIN
+        SELECT id INTO dbo.copy FROM dbo.t;
+    END
+  configs:
+    core:
+      dialect: tsql

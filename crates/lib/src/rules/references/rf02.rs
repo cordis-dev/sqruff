@@ -14,6 +14,8 @@ use crate::core::rules::context::RuleContext;
 use crate::core::rules::crawlers::{Crawler, SegmentSeekerCrawler};
 use crate::core::rules::{Erased as _, ErasedRule, LintResult, Rule, RuleGroups};
 use crate::rules::aliasing::al04::RuleAL04;
+use crate::rules::tsql::TRIGGER_TABLES;
+use crate::utils::identifers::enclosing_cte_names;
 
 use super::postgres_order_by_alias_references;
 
@@ -22,6 +24,17 @@ pub struct RuleRF02Config {
     ignore_words: Vec<String>,
     ignore_words_regex: Vec<Regex>,
     subqueries_ignore_external_references: bool,
+    require_table_aliases: bool,
+}
+
+impl RuleRF02Config {
+    fn is_ignored(&self, raw: &str) -> bool {
+        self.ignore_words.contains(&raw.to_lowercase())
+            || self
+                .ignore_words_regex
+                .iter()
+                .any(|regex| regex.is_match(raw))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -66,6 +79,8 @@ impl Rule for RuleRF02 {
             .as_bool()
             .unwrap_or(false);
 
+        let require_table_aliases = config["require_table_aliases"].as_bool().unwrap_or(false);
+
         Ok(Self {
             base: RuleAL04 {
                 lint_references_and_aliases: Self::lint_references_and_aliases,
@@ -73,6 +88,7 @@ impl Rule for RuleRF02 {
                     ignore_words,
                     ignore_words_regex,
                     subqueries_ignore_external_references,
+                    require_table_aliases,
                 },
             },
         }
@@ -108,6 +124,10 @@ SELECT foo.a, vee.b
 FROM foo
 LEFT JOIN vee ON vee.a = foo.a
 ```
+
+With `require_table_aliases`, a table without an alias in a select with more
+than one table is reported too. CTEs, table variables and the T-SQL trigger
+tables `inserted` and `deleted` are not reported.
 "
     }
 
@@ -175,6 +195,50 @@ impl RuleRF02 {
             .collect()
     }
 
+    fn unaliased_tables(
+        table_aliases: &[AliasInfo],
+        rule_context: &RuleContext,
+        context: &RuleRF02Config,
+    ) -> Vec<LintResult> {
+        if table_aliases.len() <= 1 {
+            return Vec::new();
+        }
+
+        let cte_names: HashSet<String> = enclosing_cte_names(&rule_context.parent_stack).collect();
+        let is_tsql = rule_context.dialect.name == DialectKind::Tsql;
+
+        table_aliases
+            .iter()
+            .filter(|alias| !alias.aliased)
+            .filter_map(|alias| {
+                let table = alias.object_reference.as_ref()?;
+                // A table variable has an empty ref_str, so test its raw name instead.
+                // Only a name without a schema can be a CTE or a trigger table:
+                // ref_str is just its last part.
+                let unqualified_name =
+                    (!table.reference().is_qualified()).then(|| alias.ref_str.to_lowercase());
+                let is_exempt = table.raw().starts_with('@')
+                    || context.is_ignored(table.raw())
+                    || unqualified_name.is_some_and(|name| {
+                        cte_names.contains(&name)
+                            || (is_tsql && TRIGGER_TABLES.contains(&name.as_str()))
+                    });
+                (!is_exempt).then_some(table)
+            })
+            .map(|table| {
+                LintResult::new(
+                    Some(table.clone()),
+                    Vec::new(),
+                    Some(format!(
+                        "Table {} has no alias in a select with more than one table/view.",
+                        table.raw()
+                    )),
+                    None,
+                )
+            })
+            .collect()
+    }
+
     /// Determine if a subquery is part of the `from` clause.
     ///
     /// Any subqueries in the `from_clause` should be ignored, unless they are a
@@ -201,6 +265,13 @@ impl RuleRF02 {
         rule_context: &RuleContext,
         context: &RuleRF02Config,
     ) -> Vec<LintResult> {
+        // Do not remove: require_table_aliases replaces TSQLLint's multi-table-alias rule.
+        let mut violation_buff = if context.require_table_aliases {
+            Self::unaliased_tables(&table_aliases, rule_context, context)
+        } else {
+            Vec::new()
+        };
+
         let parent_select_info = parent_select.and_then(|parent| {
             get_select_statement_info(&parent, rule_context.dialect.into(), true)
         });
@@ -226,7 +297,7 @@ impl RuleRF02 {
         }
 
         if table_aliases.len() <= 1 {
-            return Vec::new();
+            return violation_buff;
         }
 
         let sql_variables = Self::find_sql_variables(rule_context);
@@ -249,25 +320,12 @@ impl RuleRF02 {
             HashSet::new()
         };
 
-        let mut violation_buff = Vec::new();
         for r in references {
             if order_by_aliases.contains(&r.0.id()) {
                 continue;
             }
 
-            if context.ignore_words.contains(&r.0.raw().to_lowercase()) {
-                continue;
-            }
-
-            if sql_variables.contains(&r.0.raw().to_lowercase()) {
-                continue;
-            }
-
-            if context
-                .ignore_words_regex
-                .iter()
-                .any(|regex| regex.is_match(r.0.raw().as_ref()))
-            {
+            if context.is_ignored(r.0.raw()) || sql_variables.contains(&r.0.raw().to_lowercase()) {
                 continue;
             }
 

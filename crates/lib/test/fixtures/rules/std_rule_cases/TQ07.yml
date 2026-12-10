@@ -1,0 +1,65 @@
+rule: TQ07
+
+test_fail_column_constraint:
+  fail_str: |
+    CREATE TABLE #orders (id INT CONSTRAINT PK_orders PRIMARY KEY);
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_table_constraint:
+  fail_str: |
+    CREATE TABLE #orders (id INT, CONSTRAINT PK_orders PRIMARY KEY (id));
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_default_constraint:
+  fail_str: |
+    CREATE TABLE #orders (id INT, status INT CONSTRAINT DF_status DEFAULT 0);
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_alter_table:
+  fail_str: |
+    ALTER TABLE #orders ADD CONSTRAINT PK_orders PRIMARY KEY (id);
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_alter_table_default_constraint:
+  fail_str: |
+    ALTER TABLE #orders ADD CONSTRAINT DF_status DEFAULT 0 FOR status;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_alter_table_existing_constraint:
+  pass_str: |
+    ALTER TABLE #orders DROP CONSTRAINT PK_orders;
+    ALTER TABLE #orders NOCHECK CONSTRAINT ALL;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_unnamed_constraints:
+  pass_str: |
+    CREATE TABLE #orders (id INT PRIMARY KEY, status INT DEFAULT 0);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_permanent_table:
+  pass_str: |
+    CREATE TABLE dbo.orders (id INT CONSTRAINT PK_orders PRIMARY KEY);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_global_temp_table:
+  pass_str: |
+    CREATE TABLE ##orders (id INT CONSTRAINT PK_orders PRIMARY KEY);
+  configs:
+    core:
+      dialect: tsql

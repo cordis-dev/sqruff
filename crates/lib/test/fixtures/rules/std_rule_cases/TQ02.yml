@@ -120,6 +120,46 @@ test_pass_multiple_statements_with_begin_end:
     core:
       dialect: tsql
 
+test_fail_statements_after_begin_end_block:
+  line_numbers: [6]
+  fail_str: |
+    CREATE PROCEDURE dbo.MyProc
+    AS
+    BEGIN
+        UPDATE dbo.t SET x = 1;
+    END
+    SELECT * FROM dbo.t;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_statements_after_try_catch:
+  line_numbers: [7]
+  fail_str: |
+    CREATE PROCEDURE dbo.MyProc
+    AS
+    BEGIN TRY
+        UPDATE dbo.t SET x = 1;
+    END TRY
+    BEGIN CATCH THROW; END CATCH
+    SELECT * FROM dbo.t;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_begin_end_block_then_go:
+  pass_str: |
+    CREATE PROCEDURE dbo.MyProc
+    AS
+    BEGIN
+        UPDATE dbo.t SET x = 1;
+    END
+    GO
+    SELECT * FROM dbo.t;
+  configs:
+    core:
+      dialect: tsql
+
 test_pass_atomic_begin_end_block:
   pass_str: |
     CREATE PROCEDURE dbo.AtomicProc

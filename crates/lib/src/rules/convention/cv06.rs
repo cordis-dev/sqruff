@@ -1,5 +1,6 @@
 use hashbrown::{HashMap, HashSet};
 use itertools::Itertools;
+use sqruff_lib_core::dialects::init::DialectKind;
 use sqruff_lib_core::dialects::syntax::{SyntaxKind, SyntaxSet};
 use sqruff_lib_core::lint_fix::LintFix;
 use sqruff_lib_core::parser::segments::{ErasedSegment, SegmentBuilder, Tables};
@@ -61,7 +62,12 @@ Immediately terminate the statement with a semi-colon.
 SELECT
     a
 FROM foo;
-```"
+```
+
+In T-SQL every statement must end with a semi-colon, including the last one,
+so `require_final_semicolon` has no effect there. Control flow (`BEGIN...END`,
+`TRY...CATCH`, `IF`, `WHILE`, `GOTO` and labels) and `CREATE PROCEDURE`,
+`CREATE FUNCTION` and `CREATE TRIGGER` are exempt."
     }
 
     fn groups(&self) -> &'static [RuleGroups] {
@@ -72,6 +78,17 @@ FROM foo;
         debug_assert!(context.segment.is_type(SyntaxKind::File));
 
         let mut results = vec![];
+        let is_tsql = context.dialect.name == DialectKind::Tsql;
+        // Do not remove: T-SQL does not need ; between statements, so only this finds missing ones.
+        if is_tsql {
+            self.terminate_tsql_statements(
+                context.tables,
+                &context.segment,
+                false,
+                None,
+                &mut results,
+            );
+        }
         let mut containers = vec![context.segment.clone()];
         containers.extend(
             context
@@ -97,6 +114,8 @@ FROM foo;
                         );
                     }
                 } else if self.require_final_semicolon
+                    // T-SQL already checked every statement above, including the last one.
+                    && !is_tsql
                     && container == context.segment
                     && idx == container.segments().len() - 1
                 {
@@ -255,17 +274,12 @@ impl RuleCV06 {
             .map(|it| it.segment.clone())
             .next();
 
-        match statement_segment {
-            None => false,
-            Some(statement_segment) => statement_segment
-                .recursive_crawl(
-                    const { &SyntaxSet::new(&[SyntaxKind::Newline]) },
-                    true,
-                    &SyntaxSet::EMPTY,
-                    true,
-                )
-                .is_empty(),
-        }
+        statement_segment.is_some_and(|statement| Self::has_no_newline(&statement))
+    }
+
+    fn has_no_newline(segment: &ErasedSegment) -> bool {
+        !segment.is_type(SyntaxKind::Newline)
+            && !segment.descendant_type_set().contains(SyntaxKind::Newline)
     }
 
     fn handle_semicolon(
@@ -477,13 +491,122 @@ impl RuleCV06 {
             .segments()
             .iter()
             .position(|segment| segment == &last_statement)?;
+        self.terminate_statement(tables, &statement_container, last_statement_idx, || {
+            Self::is_one_line_statement(parent_segment, last_statement)
+        })
+    }
+
+    fn terminate_tsql_statements(
+        &self,
+        tables: &Tables,
+        container: &ErasedSegment,
+        container_terminated: bool,
+        container_outermost: Option<&ErasedSegment>,
+        results: &mut Vec<LintResult>,
+    ) {
+        let segments = container.segments();
+        // Whether the statement being checked belongs to a CREATE SCHEMA before it.
+        let mut in_create_schema = false;
+        for (idx, segment) in segments.iter().enumerate() {
+            let holds_statement = segment
+                .descendant_type_set()
+                .contains(SyntaxKind::Statement);
+            let is_statement = segment.is_type(SyntaxKind::Statement);
+            if !is_statement && !holds_statement {
+                continue;
+            }
+            let next_code = segments[idx + 1..].iter().find(|next| next.is_code());
+            // CREATE SCHEMA takes every CREATE TABLE, CREATE VIEW, GRANT, REVOKE and DENY
+            // that follows it without a terminator, so a ; there would move them out of
+            // the schema.
+            let schema_continues = is_statement
+                && (in_create_schema
+                    || Self::first_code_kind(segment) == Some(SyntaxKind::CreateSchemaStatement))
+                && next_code.is_some_and(|next| {
+                    next.is_type(SyntaxKind::Statement)
+                        && matches!(
+                            Self::first_code_kind(next),
+                            Some(
+                                SyntaxKind::CreateTableStatement
+                                    | SyntaxKind::CreateTableGraphStatement
+                                    | SyntaxKind::CreateViewStatement
+                                    | SyntaxKind::GrantStatement
+                                    | SyntaxKind::RevokeStatement
+                                    | SyntaxKind::DenyStatement
+                            )
+                        )
+                });
+            if is_statement {
+                in_create_schema = schema_continues;
+            }
+            // The terminator of IF ... RETURN; follows the IF, so it also ends the RETURN.
+            let terminated = schema_continues
+                || match next_code {
+                    Some(next) => {
+                        Self::is_segment_semicolon(next) || next.is_type(SyntaxKind::Unparsable)
+                    }
+                    None => container_terminated,
+                };
+            // The outermost statement that ends where this segment ends. A terminator
+            // added here ends that statement once parsed again, so its lines decide
+            // whether the terminator goes on its own line.
+            let outermost = match (next_code, container_outermost) {
+                (None, Some(outer)) => Some(outer),
+                _ => is_statement.then_some(segment),
+            };
+            if is_statement && !terminated && Self::needs_tsql_terminator(segment) {
+                let is_one_line = || Self::has_no_newline(outermost.unwrap_or(segment));
+                results.extend(self.terminate_statement(tables, container, idx, is_one_line));
+            }
+            if holds_statement {
+                self.terminate_tsql_statements(tables, segment, terminated, outermost, results);
+            }
+        }
+    }
+
+    fn first_code_kind(statement: &ErasedSegment) -> Option<SyntaxKind> {
+        statement
+            .segments()
+            .iter()
+            .find(|segment| segment.is_code())
+            .map(|first| first.get_type())
+    }
+
+    fn needs_tsql_terminator(statement: &ErasedSegment) -> bool {
+        Self::first_code_kind(statement).is_some_and(|first| {
+            !matches!(
+                first,
+                SyntaxKind::BeginEndBlock
+                    | SyntaxKind::AtomicBeginEndBlock
+                    | SyntaxKind::TryCatch
+                    | SyntaxKind::IfThenStatement
+                    | SyntaxKind::WhileStatement
+                    | SyntaxKind::GotoStatement
+                    | SyntaxKind::LabelSegment
+                    | SyntaxKind::CreateProcedureStatement
+                    | SyntaxKind::CreateFunctionStatement
+                    | SyntaxKind::CreateTriggerStatement
+                    // sqlcmd reads `:setvar` and `:r` to the end of the line, `;` included.
+                    | SyntaxKind::SqlcmdCommandSegment
+            )
+        })
+    }
+
+    fn terminate_statement(
+        &self,
+        tables: &Tables,
+        statement_container: &ErasedSegment,
+        last_statement_idx: usize,
+        is_one_line: impl FnOnce() -> bool,
+    ) -> Option<LintResult> {
+        let last_statement = statement_container.segments()[last_statement_idx].clone();
 
         // Some dialects include the terminator inside the statement itself.
-        if last_statement
-            .get_raw_segments()
-            .last()
-            .is_some_and(Self::is_segment_semicolon)
-        {
+        let mut last_raw = &last_statement;
+        while let Some(last) = last_raw.segments().last() {
+            last_raw = last;
+        }
+        if Self::is_segment_semicolon(last_raw) {
             return None;
         }
 
@@ -500,14 +623,10 @@ impl RuleCV06 {
             return None;
         }
 
-        let trigger_segment = trailing.last().unwrap_or(&last_statement).clone();
-        let is_one_line = Self::is_one_line_statement(parent_segment, last_statement.clone());
+        // Report where the statement ends, so a noqa on its last line applies.
+        let trigger_segment = trailing.first().unwrap_or(last_raw).clone();
 
-        let semicolon_newline = if is_one_line {
-            false
-        } else {
-            self.multiline_newline
-        };
+        let semicolon_newline = self.multiline_newline && !is_one_line();
 
         // Create the final semicolon if it does not yet exist.
         if !semicolon_newline {

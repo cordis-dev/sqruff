@@ -1,0 +1,162 @@
+rule: TQ11
+
+test_fail_update_all:
+  fail_str: |
+    UPDATE dbo.orders SET status = 'closed';
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_update_alias_left_join:
+  fail_str: |
+    UPDATE o SET o.x = 1 FROM dbo.orders AS o LEFT JOIN dbo.c AS c ON c.id = o.cid;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_update_target_right_joined:
+  fail_str: |
+    UPDATE o SET o.x = 1 FROM dbo.c AS c RIGHT JOIN dbo.orders AS o ON c.id = o.cid;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_other_table_altered:
+  fail_str: |
+    ALTER TABLE dbo.items ADD archived BIT NULL;
+    GO
+    UPDATE dbo.orders SET archived = 0;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_constraint_added:
+  fail_str: |
+    ALTER TABLE dbo.orders ADD CONSTRAINT DF_status DEFAULT 0 FOR status;
+    GO
+    UPDATE dbo.orders SET status = 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_where:
+  pass_str: |
+    UPDATE dbo.orders SET status = 'closed' WHERE id = @id;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_temp_table:
+  pass_str: |
+    UPDATE #orders SET status = 'closed';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_table_variable:
+  pass_str: |
+    UPDATE @orders SET status = 'closed';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_join:
+  pass_str: |
+    UPDATE o SET status = 'closed' FROM dbo.orders AS o INNER JOIN dbo.x ON o.id = x.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_where_current_of:
+  pass_str: |
+    UPDATE dbo.orders SET status = 'closed' WHERE CURRENT OF cur;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_top:
+  pass_str: |
+    UPDATE TOP (100) dbo.orders SET status = 'closed';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_backfill:
+  pass_str: |
+    ALTER TABLE dbo.orders ADD archived BIT NULL;
+    GO
+    UPDATE dbo.orders SET archived = 0;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_alias_backfill:
+  pass_str: |
+    ALTER TABLE dbo.orders ADD archived BIT NULL;
+    GO
+    UPDATE o SET archived = 0 FROM dbo.orders AS o;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_schema_check:
+  pass_str: |
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE name = 'build' AND system_type_id <> 56)
+    BEGIN
+        UPDATE dbo.orders SET build = TRY_CAST(build AS INT);
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_temporary_table_check:
+  fail_str: |
+    IF OBJECT_ID(N'tempdb..#x') IS NULL
+        UPDATE dbo.orders SET status = 0;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_update_of_other_column_after_add:
+  fail_str: |
+    ALTER TABLE dbo.orders ADD code INT NULL;
+    UPDATE dbo.orders SET status = 0;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_backfill_of_added_columns:
+  pass_str: |
+    ALTER TABLE dbo.orders ADD code INT NULL, [kind] INT NULL;
+    UPDATE dbo.orders SET code = 0, kind = 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_target_missing_from_joined_from:
+  fail_str: |
+    UPDATE dbo.orders SET status = 0 FROM dbo.a AS a INNER JOIN dbo.b AS b ON a.id = b.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_target_cross_joined_with_comma:
+  fail_str: |
+    UPDATE t SET a = 1 FROM dbo.t AS t, dbo.x AS x INNER JOIN dbo.y AS y ON x.id = y.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_target_after_comma:
+  fail_str: |
+    UPDATE x SET a = 1 FROM dbo.y INNER JOIN dbo.z ON y.id = z.id, dbo.x;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_target_joined_after_comma:
+  pass_str: |
+    UPDATE t SET a = 1 FROM dbo.x AS x, dbo.t AS t INNER JOIN dbo.y AS y ON t.id = y.id;
+  configs:
+    core:
+      dialect: tsql

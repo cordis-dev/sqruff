@@ -954,3 +954,110 @@ test_fail_tsql_containstable_reports_only_the_column_argument:
   configs:
     core:
       dialect: tsql
+
+test_fail_unaliased_table_in_join:
+  fail_str: |
+    SELECT o.id, customers.name FROM dbo.orders AS o JOIN dbo.customers ON o.cid = customers.id;
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.qualification:
+        require_table_aliases: true
+
+test_pass_unaliased_table_in_join_by_default:
+  pass_str: |
+    SELECT o.id, customers.name FROM dbo.orders AS o JOIN dbo.customers ON o.cid = customers.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_tsql_unaliased_cte_in_join:
+  pass_str: |
+    WITH c AS (SELECT 1 AS id) SELECT o.id FROM dbo.orders AS o JOIN c ON c.id = o.id;
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.qualification:
+        require_table_aliases: true
+
+test_pass_tsql_unaliased_table_variable_in_join:
+  pass_str: |
+    SELECT o.id FROM dbo.orders AS o CROSS JOIN @ids;
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.qualification:
+        require_table_aliases: true
+
+test_pass_tsql_unaliased_trigger_tables:
+  pass_str: |
+    SELECT inserted.x FROM inserted JOIN deleted ON inserted.id = deleted.id;
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.qualification:
+        require_table_aliases: true
+
+test_fail_tsql_unaliased_qualified_table_named_inserted:
+  fail_str: |
+    SELECT i.x FROM inserted AS i JOIN dbo.deleted ON i.id = deleted.id;
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.qualification:
+        require_table_aliases: true
+
+test_pass_tsql_unaliased_single_table:
+  pass_str: |
+    SELECT id FROM dbo.orders;
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.qualification:
+        require_table_aliases: true
+
+test_fail_ansi_unaliased_tables_in_join:
+  fail_str: |
+    SELECT orders.id FROM orders JOIN customers ON orders.cid = customers.id;
+  configs:
+    rules:
+      references.qualification:
+        require_table_aliases: true
+
+test_fail_tsql_unaliased_table_named_like_cte:
+  fail_str: |
+    WITH orders AS (SELECT 1 AS a) SELECT x.a FROM orders AS x JOIN dbo.orders ON 1 = 1;
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.qualification:
+        require_table_aliases: true
+
+test_pass_tsql_unaliased_table_in_ignore_words:
+  pass_str: |
+    SELECT x.a FROM dual JOIN dbo.t AS x ON 1 = 1;
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.qualification:
+        require_table_aliases: true
+        ignore_words: dual
+
+test_pass_tsql_unaliased_table_in_ignore_words_regex:
+  pass_str: |
+    SELECT x.a FROM zz_lookup JOIN dbo.t AS x ON 1 = 1;
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.qualification:
+        require_table_aliases: true
+        ignore_words_regex: ^zz_

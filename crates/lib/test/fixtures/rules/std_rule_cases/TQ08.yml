@@ -1,0 +1,36 @@
+rule: TQ08
+
+test_fail_polish:
+  fail_str: |
+    INSERT INTO dbo.cities (name) VALUES ('Łódź');
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_cyrillic:
+  fail_str: |
+    SELECT 'Привет';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_n_prefix:
+  pass_str: |
+    SELECT N'Привет', N'Łódź';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_latin1:
+  pass_str: |
+    SELECT 'café', 'naïve', '€5 – “quoted”';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_ascii:
+  pass_str: |
+    SELECT 'plain text';
+  configs:
+    core:
+      dialect: tsql

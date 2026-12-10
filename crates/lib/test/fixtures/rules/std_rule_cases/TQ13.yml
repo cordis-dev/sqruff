@@ -1,0 +1,86 @@
+rule: TQ13
+
+test_fail_routine_definition:
+  fail_str: |
+    SELECT ROUTINE_NAME FROM INFORMATION_SCHEMA.ROUTINES WHERE ROUTINE_DEFINITION LIKE '%orders%';
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_view_definition_alias:
+  fail_str: |
+    SELECT v.VIEW_DEFINITION FROM INFORMATION_SCHEMA.VIEWS AS v;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_check_clause:
+  fail_str: |
+    SELECT CHECK_CLAUSE FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_other_columns:
+  pass_str: |
+    SELECT ROUTINE_NAME, ROUTINE_TYPE FROM INFORMATION_SCHEMA.ROUTINES;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_tables_view:
+  pass_str: |
+    SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'dbo';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_sql_modules:
+  pass_str: |
+    SELECT m.[definition] FROM sys.sql_modules AS m;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_qualified_by_view_name:
+  fail_str: |
+    SELECT INFORMATION_SCHEMA.ROUTINES.ROUTINE_DEFINITION FROM INFORMATION_SCHEMA.ROUTINES;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_same_column_name_from_other_table:
+  pass_str: |
+    SELECT m.check_clause FROM INFORMATION_SCHEMA.ROUTINES AS r JOIN dbo.meta AS m ON m.name = r.ROUTINE_NAME;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_qualified_wildcard:
+  fail_str: |
+    SELECT r.* FROM INFORMATION_SCHEMA.ROUTINES AS r;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_wildcard:
+  fail_str: |
+    SELECT * FROM INFORMATION_SCHEMA.VIEWS;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_wildcard_of_other_source:
+  pass_str: |
+    SELECT t.* FROM dbo.t AS t INNER JOIN INFORMATION_SCHEMA.ROUTINES AS r ON r.ROUTINE_NAME = t.name;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_wildcard_in_exists:
+  pass_str: |
+    IF EXISTS (SELECT * FROM INFORMATION_SCHEMA.ROUTINES WHERE ROUTINE_NAME = 'p')
+        SELECT COUNT(*) FROM INFORMATION_SCHEMA.ROUTINES;
+  configs:
+    core:
+      dialect: tsql

@@ -1,0 +1,242 @@
+rule: TQ10
+
+test_fail_delete_all:
+  fail_str: |
+    DELETE FROM dbo.orders;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_delete_alias_without_join:
+  fail_str: |
+    DELETE o FROM dbo.orders AS o;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_delete_alias_left_join:
+  fail_str: |
+    DELETE o FROM dbo.orders AS o LEFT JOIN dbo.c AS c ON c.id = o.cid;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_delete_alias_cross_join:
+  fail_str: |
+    DELETE o FROM dbo.orders AS o CROSS JOIN dbo.c AS c;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_delete_target_cross_joined:
+  fail_str: |
+    DELETE o FROM dbo.keep AS k CROSS JOIN dbo.orders AS o;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_delete_target_right_joined:
+  fail_str: |
+    DELETE o FROM dbo.keep AS k RIGHT JOIN dbo.orders AS o ON k.id = o.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_delete_with_unrelated_cte:
+  fail_str: |
+    WITH c AS (SELECT 1 AS id)
+    DELETE FROM dbo.orders;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_filled_before:
+  fail_str: |
+    INSERT INTO dbo.status (id, name) VALUES (1, 'open');
+    DELETE FROM dbo.status;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_where:
+  pass_str: |
+    DELETE FROM dbo.orders WHERE id = 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_temp_table:
+  pass_str: |
+    DELETE FROM #orders;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_table_variable:
+  pass_str: |
+    DELETE FROM @orders;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_join:
+  pass_str: |
+    DELETE o FROM dbo.orders AS o INNER JOIN dbo.old AS x ON o.id = x.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_left_join_target_second:
+  pass_str: |
+    DELETE o FROM dbo.c AS c LEFT JOIN dbo.orders AS o ON o.cid = c.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_cross_apply:
+  pass_str: |
+    DELETE o FROM dbo.orders AS o CROSS APPLY dbo.f(o.id) AS f;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_alias_refilled_later:
+  pass_str: |
+    DELETE o FROM dbo.orders AS o;
+    INSERT INTO dbo.orders (id) SELECT id FROM dbo.s;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_alias_temp_table:
+  pass_str: |
+    DELETE o FROM #orders AS o;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_top:
+  pass_str: |
+    DELETE TOP (1000) FROM dbo.orders;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_cte:
+  pass_str: |
+    WITH old AS (SELECT id FROM dbo.orders WHERE created < '2020-01-01')
+    DELETE FROM old;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_cte_alias:
+  pass_str: |
+    WITH old AS (SELECT id FROM dbo.orders WHERE created < '2020-01-01')
+    DELETE o FROM old AS o;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_where_current_of:
+  pass_str: |
+    DELETE FROM dbo.orders WHERE CURRENT OF cur;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_refilled_later:
+  pass_str: |
+    DELETE FROM dbo.status;
+    INSERT INTO dbo.status (id, name) VALUES (1, 'open');
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_schema_check:
+  pass_str: |
+    IF COL_LENGTH('dbo.status', 'code') IS NULL
+    BEGIN
+        DELETE FROM dbo.status;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_temporary_table_check:
+  fail_str: |
+    IF OBJECT_ID('tempdb..#x') IS NOT NULL
+        DELETE FROM dbo.orders;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_tempdb_catalog_check:
+  fail_str: |
+    IF EXISTS (SELECT 1 FROM tempdb.sys.objects WHERE name LIKE '#x%')
+        DELETE FROM dbo.orders;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_refilled_only_in_procedure_definition:
+  fail_str: |
+    DELETE FROM dbo.orders;
+    GO
+    CREATE PROCEDURE dbo.reload AS
+    INSERT INTO dbo.orders (id) VALUES (1);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_refilled_in_same_procedure:
+  pass_str: |
+    CREATE PROCEDURE dbo.reload AS
+    BEGIN
+        DELETE FROM dbo.orders;
+        INSERT INTO dbo.orders (id) VALUES (1);
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_target_missing_from_joined_from:
+  fail_str: |
+    DELETE FROM dbo.orders FROM dbo.a AS a INNER JOIN dbo.b AS b ON a.id = b.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_refilled_in_other_database:
+  fail_str: |
+    DELETE FROM db1.dbo.orders;
+    INSERT INTO db2.dbo.orders (id) VALUES (1);
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_refilled_by_update_only_merge:
+  fail_str: |
+    DELETE FROM dbo.orders;
+    MERGE dbo.orders AS t USING dbo.src AS s ON t.id = s.id
+    WHEN MATCHED THEN UPDATE SET t.v = s.v;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_refilled_by_inserting_merge:
+  pass_str: |
+    DELETE FROM dbo.orders;
+    MERGE dbo.orders AS t USING dbo.src AS s ON t.id = s.id
+    WHEN MATCHED THEN UPDATE SET t.v = s.v
+    WHEN NOT MATCHED THEN INSERT (id, v) VALUES (s.id, s.v);
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_target_cross_joined_with_comma:
+  fail_str: |
+    DELETE t FROM dbo.t AS t, dbo.x AS x INNER JOIN dbo.y AS y ON x.id = y.id;
+  configs:
+    core:
+      dialect: tsql

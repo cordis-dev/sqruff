@@ -1,0 +1,295 @@
+rule: TQ06
+
+test_fail_year_in_where:
+  fail_str: |
+    SELECT id FROM dbo.orders WHERE YEAR(created) = 2024;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_upper_in_where:
+  fail_str: |
+    SELECT id FROM dbo.users WHERE UPPER(name) = 'JANE';
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_isnull_between:
+  fail_str: |
+    SELECT id FROM dbo.t WHERE ISNULL(t.b, 0) BETWEEN 1 AND 2;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_function_on_right:
+  fail_str: |
+    SELECT id FROM dbo.t WHERE @year = YEAR(t.created);
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_substring_from_start:
+  fail_str: |
+    SELECT id FROM dbo.t WHERE SUBSTRING(t.code, 1, 2) = 'ab';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_two_columns:
+  pass_str: |
+    SELECT id FROM dbo.t WHERE t.a = UPPER(t.b) AND DATEDIFF(SECOND, t.started, t.finished) > 60 AND ISNULL(t.c, t.d) = 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_not_bracket:
+  pass_str: |
+    SELECT id FROM dbo.t WHERE NOT (RTRIM(t.name) = 'x');
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_leading_not:
+  pass_str: |
+    SELECT id FROM dbo.t WHERE NOT UPPER(t.name) = 'X';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_nested_unrewritable:
+  pass_str: |
+    SELECT id FROM dbo.t WHERE ISNULL(HAS_PERMS_BY_NAME(t.name, 'OBJECT', 'EXECUTE'), 0) = 0;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_like_column_pattern:
+  pass_str: |
+    SELECT a.id FROM dbo.a INNER JOIN dbo.p ON ISNULL(a.name, '') LIKE p.pattern;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_nested_rewritable:
+  fail_str: |
+    SELECT id FROM dbo.t WHERE LTRIM(RTRIM(t.name)) = 'x';
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_one_column_with_variable:
+  fail_str: |
+    SELECT id FROM dbo.t WHERE DATEDIFF(MINUTE, t.created, @now) < 60;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_join_condition:
+  fail_str: |
+    SELECT a.id FROM dbo.a INNER JOIN dbo.b ON LTRIM(a.code) = 'x';
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_update_where:
+  fail_str: |
+    UPDATE dbo.t SET a = 1 WHERE LEFT(t.code, 2) = 'ab';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_bare_column:
+  pass_str: |
+    SELECT id FROM dbo.orders WHERE created >= '2024-01-01' AND created < '2025-01-01';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_cast_to_date:
+  pass_str: |
+    SELECT id FROM dbo.orders WHERE CAST(created AS DATE) = @day AND CONVERT(DATE, updated) = @day;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_function_on_value:
+  pass_str: |
+    SELECT id FROM dbo.users WHERE name = UPPER(@name) AND created > DATEADD(DAY, -1, GETDATE());
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_function_in_select_list:
+  pass_str: |
+    SELECT UPPER(name) FROM dbo.users WHERE id = 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_subquery_select_list:
+  pass_str: |
+    SELECT id FROM dbo.t WHERE t.x IN (SELECT LEFT(s.code, 1) FROM dbo.s);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_join_to_other_table_column:
+  pass_str: |
+    SELECT a.id FROM dbo.a INNER JOIN dbo.b ON b.d >= DATEADD(DAY, -1, a.d);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_column_in_arithmetic_on_other_side:
+  pass_str: |
+    SELECT a.id FROM dbo.a INNER JOIN dbo.b ON b.n + 1 = YEAR(a.d);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_function_in_arithmetic_compared_with_column:
+  pass_str: |
+    SELECT a.id FROM dbo.a INNER JOIN dbo.b ON YEAR(a.d) + 1 = b.n;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_column_comparison_in_other_condition:
+  fail_str: |
+    SELECT a.id FROM dbo.a INNER JOIN dbo.b ON a.id = b.id AND YEAR(a.d) = 2024;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_system_views:
+  pass_str: |
+    SELECT name FROM sys.objects WHERE SCHEMA_NAME(schema_id) = 'dbo';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_system_view_joined:
+  pass_str: |
+    SELECT r.session_id FROM sys.dm_exec_requests AS r INNER JOIN dbo.t ON t.id = r.session_id WHERE ISNULL(r.status, '') = 'running';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_no_rewrite:
+  pass_str: |
+    SELECT id FROM dbo.t WHERE LEN(t.name) > 800 AND HAS_PERMS_BY_NAME(t.name, 'OBJECT', 'EXECUTE') = 1 AND TRY_CAST(t.v AS INT) IS NOT NULL;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_negated:
+  pass_str: |
+    SELECT id FROM dbo.t WHERE ISNULL(t.s, '') <> 'x' AND UPPER(t.a) NOT LIKE 'A%' AND LTRIM(t.b) NOT IN ('x');
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_table_function_source:
+  pass_str: |
+    SELECT s.value FROM STRING_SPLIT(@list, ',') AS s WHERE LEFT(s.value, 2) = '0:';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_trigger_table:
+  pass_str: |
+    SELECT i.id FROM inserted AS i WHERE ISNULL(i.flag, 0) = 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_substring_from_middle:
+  pass_str: |
+    SELECT id FROM dbo.t WHERE SUBSTRING(t.code, 3, 2) = 'ab';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_temporary_table:
+  pass_str: |
+    SELECT name FROM #orders WHERE UPPER(name) = 'A';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_temporary_table_alias_shared_with_table_name:
+  pass_str: |
+    SELECT x.id FROM #t AS a JOIN dbo.a AS x ON x.id = a.id WHERE YEAR(a.d) = 2024;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_table_variable:
+  pass_str: |
+    SELECT o.name FROM @orders AS o WHERE UPPER(o.name) = 'A';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_update_table_variable_without_from:
+  pass_str: |
+    UPDATE @orders SET name = 'A' WHERE UPPER(name) = 'B';
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_update_without_from:
+  fail_str: |
+    UPDATE dbo.orders SET name = 'A' WHERE UPPER(name) = 'B';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_cast_to_bracketed_date:
+  pass_str: |
+    SELECT id FROM dbo.orders WHERE CAST(created AS [date]) = '2024-01-01';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_parenthesized_function_compared_with_column:
+  pass_str: |
+    SELECT a.x FROM dbo.a AS a INNER JOIN dbo.b AS b ON (YEAR(a.d)) = b.y;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_parenthesized_function_compared_with_literal:
+  fail_str: |
+    SELECT a.x FROM dbo.a AS a WHERE (YEAR(a.d) + 1) = 2021;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_function_between_columns:
+  pass_str: |
+    SELECT a.x FROM dbo.a AS a INNER JOIN dbo.b AS b ON YEAR(a.d) BETWEEN b.x AND b.y;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_function_in_column_list:
+  pass_str: |
+    SELECT a.x FROM dbo.a AS a INNER JOIN dbo.b AS b ON UPPER(a.n) IN (b.n, b.m);
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_function_between_literals:
+  fail_str: |
+    SELECT a.x FROM dbo.a AS a WHERE YEAR(a.d) BETWEEN 2020 AND 2021 AND a.y = 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_function_in_literal_list:
+  fail_str: |
+    SELECT a.x FROM dbo.a AS a WHERE UPPER(a.n) IN ('A', 'B');
+  configs:
+    core:
+      dialect: tsql

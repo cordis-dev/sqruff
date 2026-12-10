@@ -1,4 +1,5 @@
 use hashbrown::{HashMap, HashSet};
+use sqruff_lib_core::dialects::init::DialectKind;
 use sqruff_lib_core::dialects::syntax::{SyntaxKind, SyntaxSet};
 use sqruff_lib_core::lint_fix::LintFix;
 use sqruff_lib_core::parser::segments::{ErasedSegment, SegmentBuilder};
@@ -48,6 +49,10 @@ SELECT
 FROM bar
 JOIN baz ON bar.id = baz.id;
 ```
+
+In T-SQL, tables separated by commas in `FROM` are reported too: their join
+conditions sit in `WHERE`, and forgetting one silently turns the query into a
+cross join. Use `JOIN ... ON`, or `CROSS JOIN` when a cross join is intended.
 "#
     }
 
@@ -56,13 +61,21 @@ JOIN baz ON bar.id = baz.id;
     }
 
     fn eval(&self, context: &RuleContext) -> Vec<LintResult> {
-        assert!(context.segment.is_type(SyntaxKind::SelectStatement));
+        // Do not remove: T-SQL comma joins are reported here instead of in a separate rule.
+        let mut results = if context.dialect.name == DialectKind::Tsql {
+            comma_joins(&context.segment)
+        } else {
+            Vec::new()
+        };
+        if !context.segment.is_type(SyntaxKind::SelectStatement) {
+            return results;
+        }
 
         let select_statement = &context.segment;
         let Some(where_clause) =
             select_statement.child(const { &SyntaxSet::single(SyntaxKind::WhereClause) })
         else {
-            return Vec::new();
+            return results;
         };
 
         let where_clause_simplifiable = is_where_clause_simplifiable(&where_clause);
@@ -93,8 +106,6 @@ JOIN baz ON bar.id = baz.id;
             const { &SyntaxSet::single(SyntaxKind::SelectStatement) },
             false,
         );
-
-        let mut results = Vec::new();
 
         for join in join_clauses {
             let join_table_references = join.recursive_crawl(
@@ -327,8 +338,36 @@ JOIN baz ON bar.id = baz.id;
     }
 
     fn crawl_behaviour(&self) -> Crawler {
-        SegmentSeekerCrawler::new(const { SyntaxSet::new(&[SyntaxKind::SelectStatement]) }).into()
+        SegmentSeekerCrawler::new(
+            const {
+                SyntaxSet::new(&[
+                    SyntaxKind::SelectStatement,
+                    SyntaxKind::UpdateStatement,
+                    SyntaxKind::DeleteStatement,
+                ])
+            },
+        )
+        .into()
     }
+}
+
+fn comma_joins(statement: &ErasedSegment) -> Vec<LintResult> {
+    statement
+        .children(const { &SyntaxSet::single(SyntaxKind::FromClause) })
+        .flat_map(|from_clause| {
+            from_clause
+                .children(const { &SyntaxSet::single(SyntaxKind::FromExpression) })
+                .skip(1)
+        })
+        .map(|table| {
+            LintResult::new(
+                Some(table.clone()),
+                Vec::new(),
+                Some("Use JOIN instead of a comma between tables.".into()),
+                None,
+            )
+        })
+        .collect()
 }
 
 fn from_expression_element_alias(from_expression_element: &ErasedSegment) -> String {

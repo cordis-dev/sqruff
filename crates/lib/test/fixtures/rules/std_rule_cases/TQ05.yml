@@ -1,0 +1,89 @@
+rule: TQ05
+
+test_fail_varchar_variable:
+  fail_str: |
+    DECLARE @name VARCHAR = 'Jane';
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_procedure_parameter:
+  fail_str: |
+    CREATE PROCEDURE dbo.p @code CHAR AS
+    SELECT @code;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_function_return_type:
+  fail_str: |
+    CREATE FUNCTION dbo.f () RETURNS NVARCHAR AS
+    BEGIN
+        RETURN N'x';
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_cast_and_convert:
+  pass_str: |
+    SELECT CAST(id AS NVARCHAR), CONVERT(VARCHAR, created, 120), CAST(total AS DECIMAL(10, 2)) FROM dbo.t;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_decimal_in_cast_and_convert:
+  fail_str: |
+    SELECT CAST(total AS DECIMAL), TRY_CONVERT(NUMERIC, price) FROM dbo.t;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_bracketed_type_column:
+  fail_str: |
+    CREATE TABLE dbo.t ([name] [nvarchar] NOT NULL);
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_decimal_variable:
+  fail_str: |
+    DECLARE @price DECIMAL = 12.75;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_sized_types:
+  pass_str: |
+    DECLARE @name VARCHAR(50), @note NVARCHAR(MAX), @price DECIMAL(10, 2);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_float:
+  pass_str: |
+    DECLARE @ratio FLOAT = 1.5;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_identity_numeric:
+  pass_str: |
+    CREATE TABLE dbo.t (id NUMERIC IDENTITY PRIMARY KEY);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_identity_function_numeric:
+  pass_str: |
+    SELECT IDENTITY(NUMERIC, 1, 1) AS id INTO #t FROM dbo.a;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_other_types:
+  pass_str: |
+    DECLARE @id INT, @at DATETIME2, @name SYSNAME;
+  configs:
+    core:
+      dialect: tsql

@@ -1,4 +1,4 @@
-use sqruff_lib_core::dialects::syntax::SyntaxKind;
+use sqruff_lib_core::dialects::syntax::{SyntaxKind, SyntaxSet};
 use sqruff_lib_core::parser::segments::ErasedSegment;
 
 pub fn identifiers_policy_applicable(policy: &str, parent_stack: &[ErasedSegment]) -> bool {
@@ -27,4 +27,16 @@ pub fn identifiers_policy_applicable(policy: &str, parent_stack: &[ErasedSegment
             }
         }
     }
+}
+
+/// The lowercased names of the CTEs of every WITH that holds the segment.
+pub fn enclosing_cte_names(parent_stack: &[ErasedSegment]) -> impl Iterator<Item = String> + '_ {
+    parent_stack
+        .iter()
+        .filter(|parent| parent.is_type(SyntaxKind::WithCompoundStatement))
+        .flat_map(|with| {
+            with.children(const { &SyntaxSet::new(&[SyntaxKind::CommonTableExpression]) })
+                .filter_map(|cte| cte.segments().iter().find(|part| part.is_code()))
+                .map(|name| name.raw_normalized().to_lowercase())
+        })
 }

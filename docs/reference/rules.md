@@ -84,6 +84,15 @@ The following rules are available in this create. This list is generated from th
 | TQ02 | [tsql.procedure_begin_end](#tsqlprocedure_begin_end) | Procedure body with multiple statements should be wrapped in BEGIN/END block. |  |
 | TQ03 | [tsql.empty_batch](#tsqlempty_batch) | Remove empty batches. |  |
 | TQ04 | [tsql.prefer_as_alias](#tsqlprefer_as_alias) | Use ANSI-style `AS` aliasing instead of `alias = expression`. |  |
+| TQ05 | [tsql.data_type_length](#tsqldata_type_length) | Text, binary and decimal types should state their size. |  |
+| TQ06 | [tsql.non_sargable](#tsqlnon_sargable) | A function around a filtered column stops SQL Server from using an index on it. |  |
+| TQ07 | [tsql.temp_table_named_constraint](#tsqltemp_table_named_constraint) | Constraints on temporary tables should not be named. |  |
+| TQ08 | [tsql.non_unicode_string](#tsqlnon_unicode_string) | Strings with characters outside Latin1 need the N prefix. |  |
+| TQ09 | [tsql.variable_case](#tsqlvariable_case) | Variables should be used with the same case as they are declared. |  |
+| TQ10 | [tsql.delete_without_where](#tsqldelete_without_where) | DELETE without WHERE removes every row of the table. |  |
+| TQ11 | [tsql.update_without_where](#tsqlupdate_without_where) | UPDATE without WHERE changes every row of the table. |  |
+| TQ12 | [tsql.procedure_nocount](#tsqlprocedure_nocount) | Procedures and triggers should SET NOCOUNT ON before they change data. |  |
+| TQ13 | [tsql.truncated_definition](#tsqltruncated_definition) | INFORMATION_SCHEMA definition columns stop at 4000 characters. |  |
 
 ## Rule Details
 
@@ -1231,6 +1240,11 @@ SELECT
 FROM foo;
 ```
 
+In T-SQL every statement must end with a semi-colon, including the last one,
+so `require_final_semicolon` has no effect there. Control flow (`BEGIN...END`,
+`TRY...CATCH`, `IF`, `WHILE`, `GOTO` and labels) and `CREATE PROCEDURE`,
+`CREATE FUNCTION` and `CREATE TRIGGER` are exempt.
+
 ### convention.statement_brackets
 
 Top-level statements should not be wrapped in brackets.
@@ -1461,6 +1475,10 @@ SELECT
 FROM bar
 JOIN baz ON bar.id = baz.id;
 ```
+
+In T-SQL, tables separated by commas in `FROM` are reported too: their join
+conditions sit in `WHERE`, and forgetting one silently turns the query into a
+cross join. Use `JOIN ... ON`, or `CROSS JOIN` when a cross join is intended.
 
 
 ### convention.last_select_star
@@ -2411,6 +2429,10 @@ FROM foo
 LEFT JOIN vee ON vee.a = foo.a
 ```
 
+With `require_table_aliases`, a table without an alias in a select with more
+than one table is reported too. CTEs, table variables and the T-SQL trigger
+tables `inserted` and `deleted` are not reported.
+
 
 ### references.consistent
 
@@ -3141,6 +3163,19 @@ BEGIN
 END
 ```
 
+The body runs to the end of the batch, not to the `END` of its first block.
+Statements after that block are still part of the procedure and run on every
+call, which usually means a `GO` is missing. They are reported without a fix.
+
+```sql
+CREATE PROCEDURE Reporting.MultipleStatements
+AS
+BEGIN
+    SELECT * FROM Table1;
+END
+SELECT * FROM Table2; -- part of the procedure
+```
+
 
 ### tsql.empty_batch
 
@@ -3205,5 +3240,313 @@ SELECT help3 = 'hello';
 
 ```sql
 SELECT 'hello' AS help3;
+```
+
+
+### tsql.data_type_length
+
+Text, binary and decimal types should state their size.
+
+**Code:** `TQ05`
+
+**Groups:** `all`, `tsql`
+
+**Fixable:** No
+
+**Anti-pattern**
+
+A variable, parameter or column declared as `VARCHAR`, `NVARCHAR`, `CHAR`,
+`NCHAR`, `BINARY` or `VARBINARY` without a size holds one character, so
+longer values are cut off. `DECIMAL` and `NUMERIC` without a precision are
+`DECIMAL(18, 0)`, which drops all decimals, also inside `CAST` and `CONVERT`.
+Text and binary types inside `CAST` and `CONVERT` are not reported: there the
+default is 30 characters, which fits the numbers and dates they usually
+convert.
+
+```sql
+DECLARE @name NVARCHAR = N'Jane';
+DECLARE @price DECIMAL = 12.75;
+```
+
+**Best practice**
+
+State the size.
+
+```sql
+DECLARE @name NVARCHAR(100) = N'Jane';
+DECLARE @price DECIMAL(10, 2) = 12.75;
+```
+
+
+### tsql.non_sargable
+
+A function around a filtered column stops SQL Server from using an index on it.
+
+**Code:** `TQ06`
+
+**Groups:** `all`, `tsql`
+
+**Fixable:** No
+
+**Anti-pattern**
+
+When a `WHERE` or `JOIN` condition wraps a column in a function, SQL Server
+has to compute the function for every row, so it scans instead of seeking
+an index on that column.
+
+```sql
+SELECT id FROM dbo.Orders WHERE YEAR(created) = 2024;
+SELECT id FROM dbo.Users WHERE UPPER(name) = 'JANE';
+```
+
+**Best practice**
+
+Compare the bare column, and move the work to the other side.
+
+```sql
+SELECT id FROM dbo.Orders WHERE created >= '2024-01-01' AND created < '2025-01-01';
+SELECT id FROM dbo.Users WHERE name = 'JANE';
+```
+
+Only a function around a single column, compared with a value rather than
+another column, is reported, and only functions with a known index-friendly
+rewrite count: date parts, `DATEADD`, `DATEDIFF`, `CAST`, `CONVERT`,
+`UPPER`, `LOWER`, trims, `LEFT`, `SUBSTRING` from the first character,
+`ISNULL`, `COALESCE` and rounding. `CAST(column AS DATE)` is allowed, because SQL Server can still
+seek an index through it. Negated conditions (`<>`, `NOT LIKE`, `NOT IN`)
+scan anyway, and columns of table functions, `sys` views, temporary tables,
+table variables and the trigger tables `inserted` and `deleted` rarely have
+an index to use, so they are skipped.
+
+
+### tsql.temp_table_named_constraint
+
+Constraints on temporary tables should not be named.
+
+**Code:** `TQ07`
+
+**Groups:** `all`, `tsql`
+
+**Fixable:** No
+
+**Anti-pattern**
+
+Constraint names must be unique in `tempdb`, even though each session gets
+its own `#temp` table. When two sessions run the same code at once, the
+second one fails to create its table.
+
+```sql
+CREATE TABLE #orders (
+    id INT CONSTRAINT PK_orders PRIMARY KEY
+);
+```
+
+**Best practice**
+
+Leave constraints on temporary tables unnamed, so SQL Server picks a unique
+name.
+
+```sql
+CREATE TABLE #orders (
+    id INT PRIMARY KEY
+);
+```
+
+
+### tsql.non_unicode_string
+
+Strings with characters outside Latin1 need the N prefix.
+
+**Code:** `TQ08`
+
+**Groups:** `all`, `tsql`
+
+**Fixable:** No
+
+**Anti-pattern**
+
+A string without the `N` prefix uses the database code page, which is Latin1
+by default. Characters outside it are silently replaced: Cyrillic and emoji
+become `?`, and `Łódź` becomes `Lódz`.
+
+```sql
+INSERT INTO dbo.Cities (name) VALUES ('Łódź');
+```
+
+**Best practice**
+
+Use the `N` prefix for strings that need Unicode.
+
+```sql
+INSERT INTO dbo.Cities (name) VALUES (N'Łódź');
+```
+
+
+### tsql.variable_case
+
+Variables should be used with the same case as they are declared.
+
+**Code:** `TQ09`
+
+**Groups:** `all`, `tsql`
+
+**Fixable:** No
+
+**Anti-pattern**
+
+Variable and parameter names follow the server collation. On a server with a
+case-sensitive collation, `@Total` and `@total` are different variables, so
+the code fails with "Must declare the scalar variable".
+
+```sql
+DECLARE @Total INT = 0;
+SELECT @total;
+```
+
+**Best practice**
+
+Use the declared case everywhere.
+
+```sql
+DECLARE @Total INT = 0;
+SELECT @Total;
+```
+
+
+### tsql.delete_without_where
+
+DELETE without WHERE removes every row of the table.
+
+**Code:** `TQ10`
+
+**Groups:** `all`, `tsql`
+
+**Fixable:** No
+
+**Anti-pattern**
+
+A `DELETE` without `WHERE` removes every row, which is rarely intended.
+
+```sql
+DELETE FROM dbo.Orders;
+```
+
+**Best practice**
+
+Filter the rows to delete.
+
+```sql
+DELETE FROM dbo.Orders WHERE created < '2020-01-01';
+```
+
+Deletes from `#temp` tables and table variables, deletes filtered by a
+`JOIN` or limited by `TOP`, deletes through a CTE, tables that the same file
+fills again later (with `INSERT`, or a `MERGE` that inserts), and deletes
+inside an `IF` that checks the schema (a migration step) are allowed. A fill inside a
+`CREATE PROCEDURE`, `FUNCTION` or `TRIGGER` counts only for a delete in the same body.
+
+
+### tsql.update_without_where
+
+UPDATE without WHERE changes every row of the table.
+
+**Code:** `TQ11`
+
+**Groups:** `all`, `tsql`
+
+**Fixable:** No
+
+**Anti-pattern**
+
+An `UPDATE` without `WHERE` changes every row, which is rarely intended.
+
+```sql
+UPDATE dbo.Orders SET status = 'closed';
+```
+
+**Best practice**
+
+Filter the rows to change.
+
+```sql
+UPDATE dbo.Orders SET status = 'closed' WHERE id = @id;
+```
+
+Updates of `#temp` tables and table variables, updates filtered by a `JOIN`
+or limited by `TOP`, updates through a CTE, and backfills of a column that
+the same file added earlier with `ALTER TABLE ... ADD`, and updates inside an
+`IF` that checks the schema (a migration step) are allowed.
+
+
+### tsql.procedure_nocount
+
+Procedures and triggers should SET NOCOUNT ON before they change data.
+
+**Code:** `TQ12`
+
+**Groups:** `all`, `tsql`
+
+**Fixable:** No
+
+**Anti-pattern**
+
+Without `SET NOCOUNT ON`, every statement in a procedure or trigger sends a
+row count to the client. Row counts from a trigger are added to the caller's
+count, so an `UPDATE` of one row reports two, which breaks the row count
+checks that ORMs rely on.
+
+```sql
+CREATE TRIGGER dbo.OrdersAudit ON dbo.Orders AFTER UPDATE AS
+INSERT INTO dbo.OrdersHistory (id) SELECT id FROM inserted;
+```
+
+**Best practice**
+
+Start the body with `SET NOCOUNT ON`.
+
+```sql
+CREATE TRIGGER dbo.OrdersAudit ON dbo.Orders AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.OrdersHistory (id) SELECT id FROM inserted;
+END
+```
+
+Procedures that only read data are not reported. `SELECT ... INTO` counts as a
+change, and a change after `SET NOCOUNT OFF` is reported.
+
+
+### tsql.truncated_definition
+
+INFORMATION_SCHEMA definition columns stop at 4000 characters.
+
+**Code:** `TQ13`
+
+**Groups:** `all`, `tsql`
+
+**Fixable:** No
+
+**Anti-pattern**
+
+`INFORMATION_SCHEMA.ROUTINES.ROUTINE_DEFINITION`,
+`INFORMATION_SCHEMA.VIEWS.VIEW_DEFINITION` and
+`INFORMATION_SCHEMA.CHECK_CONSTRAINTS.CHECK_CLAUSE` silently return only the
+first 4000 characters, so longer definitions are cut off. `SELECT *` from
+these views returns them too; `*` inside `EXISTS` is not reported.
+
+```sql
+SELECT ROUTINE_NAME
+FROM INFORMATION_SCHEMA.ROUTINES
+WHERE ROUTINE_DEFINITION LIKE '%Orders%';
+```
+
+**Best practice**
+
+Read the full definition with `OBJECT_DEFINITION()` or `sys.sql_modules`.
+
+```sql
+SELECT OBJECT_NAME(object_id)
+FROM sys.sql_modules
+WHERE definition LIKE '%Orders%';
 ```
 

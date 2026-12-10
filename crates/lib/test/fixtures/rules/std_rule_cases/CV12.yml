@@ -20,6 +20,41 @@ test_noop_select_comma:
   pass_str: |
     SELECT a.*, b.* FROM a, b
 
+test_fail_tsql_comma_join:
+  fail_str: |
+    SELECT o.id FROM dbo.orders AS o, dbo.customers AS c WHERE o.customer_id = c.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_tsql_comma_join_without_where:
+  fail_str: |
+    SELECT o.id FROM dbo.orders AS o, dbo.customers AS c;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_tsql_update_comma_join:
+  fail_str: |
+    UPDATE o SET status = 1 FROM dbo.orders AS o, dbo.x AS x WHERE o.id = x.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_tsql_join:
+  pass_str: |
+    SELECT o.id FROM dbo.orders AS o INNER JOIN dbo.customers AS c ON o.customer_id = c.id;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_tsql_cross_join:
+  pass_str: |
+    SELECT o.id FROM dbo.orders AS o CROSS JOIN dbo.customers AS c;
+  configs:
+    core:
+      dialect: tsql
+
 test_noop_no_where_clause:
   pass_str: |
     SELECT foo.a, bar.b FROM foo JOIN bar

@@ -720,6 +720,116 @@ test_pass_tsql_batch_already_has_semicolon:
       convention.terminator:
         require_final_semicolon: true
 
+test_fail_tsql_statements_without_semicolons:
+  fail_str: |
+    CREATE PROCEDURE dbo.p
+    AS
+    BEGIN
+        SET NOCOUNT ON
+        IF @a = 1
+            SELECT 1
+        ELSE
+        BEGIN
+            UPDATE dbo.t SET x = 1
+        END
+        BEGIN TRY
+            DELETE FROM dbo.t -- old rows
+        END TRY
+        BEGIN CATCH
+            THROW;
+        END CATCH
+    END
+    GO
+    SELECT 2
+  fix_str: |
+    CREATE PROCEDURE dbo.p
+    AS
+    BEGIN
+        SET NOCOUNT ON;
+        IF @a = 1
+            SELECT 1;
+        ELSE
+        BEGIN
+            UPDATE dbo.t SET x = 1;
+        END
+        BEGIN TRY
+            DELETE FROM dbo.t; -- old rows
+        END TRY
+        BEGIN CATCH
+            THROW;
+        END CATCH
+    END
+    GO
+    SELECT 2;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_tsql_if_body_multiline_newline:
+  fail_str: |
+    IF @a = 1
+        SELECT a
+        FROM dbo.t
+    ELSE
+        SELECT 2
+    GO
+  fix_str: |
+    IF @a = 1
+        SELECT a
+        FROM dbo.t
+    ;
+    ELSE
+        SELECT 2
+    ;
+    GO
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      convention.terminator:
+        multiline_newline: true
+
+test_pass_tsql_control_flow_without_semicolons:
+  pass_str: |
+    lbl:
+    PRINT 'a';
+    GOTO lbl
+    WHILE @i < 10
+    BEGIN
+        SET @i = @i + 1;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_tsql_if_body_terminated_after_if:
+  pass_str: |
+    IF @a > 1
+        RETURN;
+    WHILE @i < 10
+        SET @i = @i + 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_tsql_statement_before_unparsable_section_reports_only_parse_error:
+  line_numbers: [2]
+  fail_str: |
+    CREATE SCHEMA ai
+        AUTHORIZATION [dbo];
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_tsql_procedure_body_without_begin:
+  fail_str: |
+    ALTER PROCEDURE dbo.p AS SELECT 1
+  fix_str: |
+    ALTER PROCEDURE dbo.p AS SELECT 1;
+  configs:
+    core:
+      dialect: tsql
+
 # BigQuery specific tests for multi_statement_segment handling (procedures)
 test_pass_bigquery_procedure_with_semicolon:
   pass_str: |
@@ -863,3 +973,42 @@ test_pass_newline_semicolon_after_multiline_token_comment:
 test_fail_semicolon_after_comment_line_drops_spacing_after_it:
   fail_str: "SELECT 1\n-- c\n  ; -- d\nSELECT 2;\n"
   fix_str: "SELECT 1;\n-- c\n-- d\nSELECT 2;\n"
+
+test_fail_tsql_create_schema_elements:
+  # A ; inside CREATE SCHEMA would move the table and the grant out of the schema.
+  fail_str: |
+    CREATE SCHEMA s
+        CREATE TABLE t (a INT)
+        GRANT SELECT ON t TO public
+    SELECT 1
+  fix_str: |
+    CREATE SCHEMA s
+        CREATE TABLE t (a INT)
+        GRANT SELECT ON t TO public;
+    SELECT 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_tsql_create_schema_graph_table:
+  # A graph table is a schema element too.
+  fail_str: |
+    CREATE SCHEMA s
+        CREATE TABLE s.n (id INT) AS NODE
+    SELECT 1
+  fix_str: |
+    CREATE SCHEMA s
+        CREATE TABLE s.n (id INT) AS NODE;
+    SELECT 1;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_tsql_sqlcmd_commands:
+  pass_str: |
+    :setvar env dev
+    :r .\deploy\tables.sql
+    SELECT 1;
+  configs:
+    core:
+      dialect: tsql

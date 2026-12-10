@@ -1,0 +1,97 @@
+rule: TQ09
+
+test_fail_declared_variable:
+  fail_str: |
+    DECLARE @Total INT = 0;
+    SELECT @total;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_procedure_parameter:
+  fail_str: |
+    CREATE PROCEDURE dbo.p @Id INT AS
+    SELECT @id;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_bracketed_procedure_parameter:
+  fail_str: |
+    CREATE PROCEDURE dbo.p (@Id INT) AS
+    SELECT @id;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_function_parameter:
+  fail_str: |
+    CREATE FUNCTION dbo.f (@Value INT) RETURNS INT AS
+    BEGIN
+        RETURN @value;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_table_variable:
+  fail_str: |
+    DECLARE @Rows TABLE (id INT);
+    SELECT id FROM @rows;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_same_case:
+  pass_str: |
+    DECLARE @Total INT = 0;
+    SELECT @Total;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_named_exec_argument:
+  pass_str: |
+    DECLARE @total INT = 0;
+    EXEC dbo.p @Total = @total;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_system_variable:
+  pass_str: |
+    DECLARE @rowcount INT;
+    SELECT @@ROWCOUNT;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_other_batch:
+  pass_str: |
+    DECLARE @Total INT = 0;
+    GO
+    DECLARE @total INT = 1;
+    SELECT @total;
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_both_spellings_declared:
+  pass_str: |
+    DECLARE @a INT;
+    DECLARE @A INT;
+    SELECT @a, @A;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_function_return_table_case:
+  fail_str: |
+    CREATE FUNCTION dbo.f() RETURNS @Result TABLE (id INT) AS
+    BEGIN
+        INSERT INTO @result (id) VALUES (1);
+        RETURN;
+    END
+  configs:
+    core:
+      dialect: tsql
