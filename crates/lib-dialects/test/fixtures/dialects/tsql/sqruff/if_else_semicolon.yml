@@ -1,0 +1,42 @@
+file:
+- batch:
+  - statement:
+    - if_then_statement:
+      - keyword: IF
+      - expression:
+        - parameterized_expression:
+          - tsql_variable: '@a'
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - integer_literal: '1'
+      - statement:
+        - select_statement:
+          - select_clause:
+            - keyword: SELECT
+            - select_clause_element:
+              - integer_literal: '1'
+      - statement_terminator: ;
+      - keyword: ELSE
+      - statement:
+        - select_statement:
+          - select_clause:
+            - keyword: SELECT
+            - select_clause_element:
+              - integer_literal: '2'
+  - statement_terminator: ;
+  - statement:
+    - if_then_statement:
+      - keyword: IF
+      - expression:
+        - parameterized_expression:
+          - tsql_variable: '@a'
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - integer_literal: '1'
+      - statement:
+        - select_statement:
+          - select_clause:
+            - keyword: SELECT
+            - select_clause_element:
+              - integer_literal: '1'
+  - statement_terminator: ;

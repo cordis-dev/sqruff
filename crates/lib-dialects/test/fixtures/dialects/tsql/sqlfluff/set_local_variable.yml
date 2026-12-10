@@ -257,22 +257,24 @@ file:
       - tsql_variable: '@CursorVar'
   - statement_terminator: ;
   - statement:
-    - keyword: WHILE
-    - expression:
-      - parameterized_expression:
-        - tsql_variable: '@@FETCH_STATUS'
-      - comparison_operator:
-        - raw_comparison_operator: =
-      - integer_literal: '0'
-    - statement:
-      - keyword: BEGIN
+    - while_statement:
+      - keyword: WHILE
+      - expression:
+        - parameterized_expression:
+          - tsql_variable: '@@FETCH_STATUS'
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - integer_literal: '0'
       - statement:
-        - fetch_cursor_statement:
-          - keyword: FETCH
-          - keyword: NEXT
-          - keyword: FROM
-          - tsql_variable: '@CursorVar'
-      - keyword: END
+        - begin_end_block:
+          - keyword: BEGIN
+          - statement:
+            - fetch_cursor_statement:
+              - keyword: FETCH
+              - keyword: NEXT
+              - keyword: FROM
+              - tsql_variable: '@CursorVar'
+          - keyword: END
   - statement_terminator: ;
   - statement:
     - close_cursor_statement:

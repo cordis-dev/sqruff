@@ -7406,7 +7406,7 @@ T-SQL dialect for Microsoft SQL Server and Azure SQL.
 ```
 
 <details>
-<summary>Segment types (332)</summary>
+<summary>Segment types (339)</summary>
 <ul>
 <li><code>action_parameter</code></li>
 <li><code>aggregate_order_by_clause</code></li>
@@ -7436,11 +7436,13 @@ T-SQL dialect for Microsoft SQL Server and Azure SQL.
 <li><code>array_literal</code></li>
 <li><code>array_type</code></li>
 <li><code>assignment_operator</code></li>
+<li><code>atomic_begin_end_block</code></li>
 <li><code>auto_option</code></li>
 <li><code>back_quote</code></li>
 <li><code>backup_storage_redundancy</code></li>
 <li><code>bare_function</code></li>
 <li><code>batch</code></li>
+<li><code>begin_end_block</code></li>
 <li><code>binary_literal</code></li>
 <li><code>binary_operator</code></li>
 <li><code>block_comment</code></li>
@@ -7586,12 +7588,14 @@ T-SQL dialect for Microsoft SQL Server and Azure SQL.
 <li><code>function_parameter_list</code></li>
 <li><code>glob_operator</code></li>
 <li><code>go_statement</code></li>
+<li><code>goto_statement</code></li>
 <li><code>grant_statement</code></li>
 <li><code>graph_table_constraint</code></li>
 <li><code>groupby_clause</code></li>
 <li><code>hash_identifier</code></li>
 <li><code>having_clause</code></li>
 <li><code>identifier_list</code></li>
+<li><code>if_then_statement</code></li>
 <li><code>implicit</code></li>
 <li><code>indent</code></li>
 <li><code>index_column_definition</code></li>
@@ -7603,6 +7607,7 @@ T-SQL dialect for Microsoft SQL Server and Azure SQL.
 <li><code>join_clause</code></li>
 <li><code>join_on_condition</code></li>
 <li><code>keyword</code></li>
+<li><code>label_segment</code></li>
 <li><code>leading_dot</code></li>
 <li><code>like_operator</code></li>
 <li><code>limit_clause</code></li>
@@ -7717,6 +7722,7 @@ T-SQL dialect for Microsoft SQL Server and Azure SQL.
 <li><code>transaction_statement</code></li>
 <li><code>trigger_reference</code></li>
 <li><code>truncate_statement</code></li>
+<li><code>try_catch</code></li>
 <li><code>tsql_variable</code></li>
 <li><code>typed_array_literal</code></li>
 <li><code>typed_struct_literal</code></li>
@@ -7730,6 +7736,7 @@ T-SQL dialect for Microsoft SQL Server and Azure SQL.
 <li><code>when_clause</code></li>
 <li><code>where_clause</code></li>
 <li><code>where_current_of_cursor_segment</code></li>
+<li><code>while_statement</code></li>
 <li><code>whitespace</code></li>
 <li><code>wildcard_expression</code></li>
 <li><code>wildcard_identifier</code></li>

@@ -57,23 +57,25 @@ file:
       - naked_identifier: CONTACT_CURSOR
   - statement_terminator: ;
   - statement:
-    - keyword: WHILE
-    - expression:
-      - parameterized_expression:
-        - tsql_variable: '@@FETCH_STATUS'
-      - comparison_operator:
-        - raw_comparison_operator: =
-      - integer_literal: '0'
-    - statement:
-      - keyword: BEGIN
+    - while_statement:
+      - keyword: WHILE
+      - expression:
+        - parameterized_expression:
+          - tsql_variable: '@@FETCH_STATUS'
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - integer_literal: '0'
       - statement:
-        - fetch_cursor_statement:
-          - keyword: FETCH
-          - keyword: NEXT
-          - keyword: FROM
-          - naked_identifier: CONTACT_CURSOR
-      - statement_terminator: ;
-      - keyword: END
+        - begin_end_block:
+          - keyword: BEGIN
+          - statement:
+            - fetch_cursor_statement:
+              - keyword: FETCH
+              - keyword: NEXT
+              - keyword: FROM
+              - naked_identifier: CONTACT_CURSOR
+          - statement_terminator: ;
+          - keyword: END
   - statement:
     - close_cursor_statement:
       - keyword: CLOSE
@@ -176,39 +178,41 @@ file:
       - tsql_variable: '@FirstName'
   - statement_terminator: ;
   - statement:
-    - keyword: WHILE
-    - expression:
-      - parameterized_expression:
-        - tsql_variable: '@@FETCH_STATUS'
-      - comparison_operator:
-        - raw_comparison_operator: =
-      - integer_literal: '0'
-    - statement:
-      - keyword: BEGIN
+    - while_statement:
+      - keyword: WHILE
+      - expression:
+        - parameterized_expression:
+          - tsql_variable: '@@FETCH_STATUS'
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - integer_literal: '0'
       - statement:
-        - keyword: PRINT
-        - expression:
-          - quoted_literal: '''Contact Name: '''
-          - binary_operator: +
-          - parameterized_expression:
-            - tsql_variable: '@FirstName'
-          - binary_operator: +
-          - quoted_literal: ''' '''
-          - binary_operator: +
-          - parameterized_expression:
-            - tsql_variable: '@LastName'
-      - statement:
-        - fetch_cursor_statement:
-          - keyword: FETCH
-          - keyword: NEXT
-          - keyword: FROM
-          - naked_identifier: CONTACT_CURSOR
-          - keyword: INTO
-          - tsql_variable: '@LastName'
-          - comma: ','
-          - tsql_variable: '@FirstName'
-      - statement_terminator: ;
-      - keyword: END
+        - begin_end_block:
+          - keyword: BEGIN
+          - statement:
+            - keyword: PRINT
+            - expression:
+              - quoted_literal: '''Contact Name: '''
+              - binary_operator: +
+              - parameterized_expression:
+                - tsql_variable: '@FirstName'
+              - binary_operator: +
+              - quoted_literal: ''' '''
+              - binary_operator: +
+              - parameterized_expression:
+                - tsql_variable: '@LastName'
+          - statement:
+            - fetch_cursor_statement:
+              - keyword: FETCH
+              - keyword: NEXT
+              - keyword: FROM
+              - naked_identifier: CONTACT_CURSOR
+              - keyword: INTO
+              - tsql_variable: '@LastName'
+              - comma: ','
+              - tsql_variable: '@FirstName'
+          - statement_terminator: ;
+          - keyword: END
   - statement:
     - close_cursor_statement:
       - keyword: CLOSE

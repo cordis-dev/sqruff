@@ -1142,14 +1142,15 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - return_segment:
-              - keyword: RETURN
-              - expression:
-                - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - return_segment:
+                - keyword: RETURN
+                - expression:
+                  - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -1192,14 +1193,15 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - parameterized_expression:
-                    - tsql_variable: '@param_bigint'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - parameterized_expression:
+                      - tsql_variable: '@param_bigint'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;

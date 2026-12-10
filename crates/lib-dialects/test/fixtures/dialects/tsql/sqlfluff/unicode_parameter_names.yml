@@ -110,18 +110,19 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - parameterized_expression:
-                    - tsql_variable: '@Дата'
-                - comma: ','
-                - select_clause_element:
-                  - parameterized_expression:
-                    - tsql_variable: '@user'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - parameterized_expression:
+                      - tsql_variable: '@Дата'
+                  - comma: ','
+                  - select_clause_element:
+                    - parameterized_expression:
+                      - tsql_variable: '@user'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;

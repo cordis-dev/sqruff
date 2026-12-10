@@ -736,8 +736,6 @@ test_exasol_script:
       dialect: exasol
 
 test_pass_tsql_else_if:
-  # TODO: Fix T-SQL IF/ELSE IF/ELSE indentation handling
-  ignored: "T-SQL IF/ELSE IF/ELSE indentation not working correctly"
   pass_str: |
     IF (1 > 1)
         PRINT 'A';
@@ -752,8 +750,6 @@ test_pass_tsql_else_if:
       dialect: tsql
 
 test_fail_tsql_else_if:
-  # TODO: Fix T-SQL IF/ELSE IF/ELSE indentation handling
-  ignored: "T-SQL IF/ELSE IF/ELSE indentation not working correctly"
   fail_str: |
     IF (1 > 1)
       PRINT 'A';
@@ -777,8 +773,6 @@ test_fail_tsql_else_if:
       dialect: tsql
 
 test_fail_tsql_else_if_successive:
-  # TODO: Fix T-SQL IF/ELSE IF/ELSE indentation handling
-  ignored: "T-SQL IF/ELSE IF/ELSE indentation not working correctly"
   fail_str: |
     IF (1 > 1)
         PRINT 'A';
@@ -797,6 +791,44 @@ test_fail_tsql_else_if_successive:
         PRINT 'C';
     ELSE
         PRINT 'D';
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_tsql_if_while_blocks:
+  pass_str: |
+    IF @a = 1
+    BEGIN
+        PRINT 'A';
+    END
+    ELSE
+    BEGIN
+        PRINT 'B';
+    END
+
+    IF @a = 1
+        IF @b = 1
+            PRINT 'C';
+
+    WHILE @a < 3
+        SET @a = @a + 1;
+
+    WHILE 1 = 1
+    BEGIN
+        IF @a = 1 BREAK;
+        CONTINUE;
+    END
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_tsql_while_body:
+  fail_str: |
+    WHILE @a < 3
+    SET @a = @a + 1;
+  fix_str: |
+    WHILE @a < 3
+        SET @a = @a + 1;
   configs:
     core:
       dialect: tsql
@@ -1050,8 +1082,8 @@ test_pass_tsql_set_indent_multiple_params:
       dialect: tsql
 
 test_pass_tsql_if_indent:
-  # TODO: Fix T-SQL IF statement indentation handling
-  ignored: "T-SQL IF statement indentation not working correctly"
+  # The IF condition has no indent of its own, so `IF NOT EXISTS (\n...\n)` stays valid.
+  ignored: "T-SQL IF condition is not indented, like WHILE"
   pass_str: |
     IF
         1 > 1 AND

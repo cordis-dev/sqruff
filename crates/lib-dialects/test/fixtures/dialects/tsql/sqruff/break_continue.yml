@@ -1,0 +1,60 @@
+file:
+- batch:
+  - statement:
+    - while_statement:
+      - keyword: WHILE
+      - expression:
+        - integer_literal: '1'
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - integer_literal: '1'
+      - statement:
+        - begin_end_block:
+          - keyword: BEGIN
+          - statement:
+            - if_then_statement:
+              - keyword: IF
+              - expression:
+                - parameterized_expression:
+                  - tsql_variable: '@a'
+                - comparison_operator:
+                  - raw_comparison_operator: '>'
+                - integer_literal: '10'
+              - statement:
+                - break_statement:
+                  - keyword: BREAK
+          - statement_terminator: ;
+          - statement:
+            - set_local_variable_segment:
+              - keyword: SET
+              - tsql_variable: '@a'
+              - assignment_operator:
+                - raw_comparison_operator: =
+              - expression:
+                - parameterized_expression:
+                  - tsql_variable: '@a'
+                - binary_operator: +
+                - integer_literal: '1'
+          - statement_terminator: ;
+          - statement:
+            - if_then_statement:
+              - keyword: IF
+              - expression:
+                - parameterized_expression:
+                  - tsql_variable: '@a'
+                - binary_operator: '%'
+                - integer_literal: '2'
+                - comparison_operator:
+                  - raw_comparison_operator: =
+                - integer_literal: '0'
+              - statement:
+                - continue_statement:
+                  - keyword: CONTINUE
+          - statement:
+            - keyword: PRINT
+            - expression:
+              - parameterized_expression:
+                - tsql_variable: '@a'
+          - statement_terminator: ;
+          - keyword: END
+  - statement_terminator: ;

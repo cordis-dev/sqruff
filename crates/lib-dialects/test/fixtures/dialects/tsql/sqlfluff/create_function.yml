@@ -27,14 +27,15 @@ file:
         - keyword: input
       - procedure_statement:
         - statement:
-          - keyword: begin
-          - statement:
-            - return_segment:
-              - keyword: return
-              - expression:
-                - parameterized_expression:
-                  - tsql_variable: '@my_parameter'
-          - keyword: end
+          - begin_end_block:
+            - keyword: begin
+            - statement:
+              - return_segment:
+                - keyword: return
+                - expression:
+                  - parameterized_expression:
+                    - tsql_variable: '@my_parameter'
+            - keyword: end
   - go_statement:
     - keyword: go
 - batch:
@@ -71,24 +72,25 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - insert_statement:
-              - keyword: INSERT
-              - keyword: INTO
-              - table_reference:
-                - tsql_variable: '@t'
-              - select_statement:
-                - select_clause:
-                  - keyword: SELECT
-                  - select_clause_element:
-                    - integer_literal: '1'
-          - statement_terminator: ;
-          - statement:
-            - return_segment:
-              - keyword: RETURN
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - insert_statement:
+                - keyword: INSERT
+                - keyword: INTO
+                - table_reference:
+                  - tsql_variable: '@t'
+                - select_statement:
+                  - select_clause:
+                    - keyword: SELECT
+                    - select_clause_element:
+                      - integer_literal: '1'
+            - statement_terminator: ;
+            - statement:
+              - return_segment:
+                - keyword: RETURN
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -121,33 +123,34 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - keyword: ATOMIC
-          - keyword: WITH
-          - bracketed:
-            - start_bracket: (
-            - keyword: TRANSACTION
-            - keyword: ISOLATION
-            - keyword: LEVEL
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - naked_identifier: SNAPSHOT
-            - comma: ','
-            - keyword: LANGUAGE
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - quoted_literal: N'us_english'
-            - end_bracket: )
-          - statement:
-            - return_segment:
-              - keyword: RETURN
-              - expression:
-                - parameterized_expression:
-                  - tsql_variable: '@Pennies'
-                - binary_operator: '*'
-                - numeric_literal: $0.01
-          - statement_terminator: ;
-          - keyword: END
+          - atomic_begin_end_block:
+            - keyword: BEGIN
+            - keyword: ATOMIC
+            - keyword: WITH
+            - bracketed:
+              - start_bracket: (
+              - keyword: TRANSACTION
+              - keyword: ISOLATION
+              - keyword: LEVEL
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - naked_identifier: SNAPSHOT
+              - comma: ','
+              - keyword: LANGUAGE
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - quoted_literal: N'us_english'
+              - end_bracket: )
+            - statement:
+              - return_segment:
+                - keyword: RETURN
+                - expression:
+                  - parameterized_expression:
+                    - tsql_variable: '@Pennies'
+                  - binary_operator: '*'
+                  - numeric_literal: $0.01
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: go

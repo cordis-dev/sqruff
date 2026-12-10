@@ -2161,9 +2161,9 @@ pub fn raw_dialect() -> Dialect {
     )]);
 
     // BEGIN...END blocks for grouping multiple statements
-    dialect.add([
-        (
-            "BeginEndBlockSegment".into(),
+    dialect.add([(
+        "BeginEndBlockSegment".into(),
+        NodeMatcher::new(SyntaxKind::BeginEndBlock, |_| {
             Sequence::new(vec![
                 Ref::keyword("BEGIN").to_matchable(),
                 MetaSegment::indent().to_matchable(),
@@ -2172,37 +2172,37 @@ pub fn raw_dialect() -> Dialect {
                 Ref::keyword("END").to_matchable(),
             ])
             .to_matchable()
-            .into(),
-        ),
-        (
-            "BeginEndBlockGrammar".into(),
-            Ref::new("BeginEndBlockSegment").to_matchable().into(),
-        ),
-    ]);
+        })
+        .to_matchable()
+        .into(),
+    )]);
 
     // TRY...CATCH blocks
     dialect.add([(
         "TryBlockSegment".into(),
-        Sequence::new(vec![
-            Ref::keyword("BEGIN").to_matchable(),
-            Ref::keyword("TRY").to_matchable(),
-            MetaSegment::indent().to_matchable(),
-            Ref::new("OneOrMoreStatementsGrammar").to_matchable(),
-            MetaSegment::dedent().to_matchable(),
-            Ref::keyword("END").to_matchable(),
-            Ref::keyword("TRY").to_matchable(),
-            Ref::keyword("BEGIN").to_matchable(),
-            Ref::keyword("CATCH").to_matchable(),
-            MetaSegment::indent().to_matchable(),
-            // A CATCH block may be empty.
-            AnyNumberOf::new(vec![
-                Ref::new("StatementAndDelimiterGrammar").to_matchable(),
+        NodeMatcher::new(SyntaxKind::TryCatch, |_| {
+            Sequence::new(vec![
+                Ref::keyword("BEGIN").to_matchable(),
+                Ref::keyword("TRY").to_matchable(),
+                MetaSegment::indent().to_matchable(),
+                Ref::new("OneOrMoreStatementsGrammar").to_matchable(),
+                MetaSegment::dedent().to_matchable(),
+                Ref::keyword("END").to_matchable(),
+                Ref::keyword("TRY").to_matchable(),
+                Ref::keyword("BEGIN").to_matchable(),
+                Ref::keyword("CATCH").to_matchable(),
+                MetaSegment::indent().to_matchable(),
+                // A CATCH block may be empty.
+                AnyNumberOf::new(vec![
+                    Ref::new("StatementAndDelimiterGrammar").to_matchable(),
+                ])
+                .to_matchable(),
+                MetaSegment::dedent().to_matchable(),
+                Ref::keyword("END").to_matchable(),
+                Ref::keyword("CATCH").to_matchable(),
             ])
-            .to_matchable(),
-            MetaSegment::dedent().to_matchable(),
-            Ref::keyword("END").to_matchable(),
-            Ref::keyword("CATCH").to_matchable(),
-        ])
+            .to_matchable()
+        })
         .to_matchable()
         .into(),
     )]);
@@ -2211,19 +2211,25 @@ pub fn raw_dialect() -> Dialect {
     dialect.add([
         (
             "GotoStatementSegment".into(),
-            Sequence::new(vec![
-                Ref::keyword("GOTO").to_matchable(),
-                Ref::new("NakedIdentifierSegment").to_matchable(), // Label name
-            ])
+            NodeMatcher::new(SyntaxKind::GotoStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("GOTO").to_matchable(),
+                    Ref::new("NakedIdentifierSegment").to_matchable(), // Label name
+                ])
+                .to_matchable()
+            })
             .to_matchable()
             .into(),
         ),
         (
             "LabelSegment".into(),
-            Sequence::new(vec![
-                Ref::new("NakedIdentifierSegment").to_matchable(), // Label name
-                Ref::new("ColonSegment").to_matchable(),
-            ])
+            NodeMatcher::new(SyntaxKind::LabelSegment, |_| {
+                Sequence::new(vec![
+                    Ref::new("NakedIdentifierSegment").to_matchable(), // Label name
+                    Ref::new("ColonSegment").to_matchable(),
+                ])
+                .to_matchable()
+            })
             .to_matchable()
             .into(),
         ),
@@ -2236,43 +2242,97 @@ pub fn raw_dialect() -> Dialect {
         ),
     ]);
 
-    // IF...ELSE statement
+    // The body of IF, ELSE and WHILE. A single statement is indented under its keyword;
+    // a block keeps the keyword's indentation, as in `IF @a = 1\nBEGIN\n    ...\nEND`,
+    // and `ELSE IF` continues the chain at the same indentation.
+    let control_flow_body = |unindented: Vec<Matchable>| {
+        one_of(vec![
+            Sequence::new(vec![
+                MetaSegment::indent().to_matchable(),
+                Ref::new("StatementSegment")
+                    .exclude(one_of(unindented))
+                    .to_matchable(),
+                MetaSegment::dedent().to_matchable(),
+            ])
+            .to_matchable(),
+            Ref::new("StatementSegment").to_matchable(),
+        ])
+        .to_matchable()
+    };
+    let blocks = || {
+        vec![
+            Ref::new("BeginEndBlockSegment").to_matchable(),
+            Ref::new("TryBlockSegment").to_matchable(),
+            Ref::new("AtomicBlockSegment").to_matchable(),
+        ]
+    };
+    let mut else_unindented = blocks();
+    else_unindented.push(Ref::new("IfStatementSegment").to_matchable());
     dialect.add([
         (
-            "IfStatementSegment".into(),
-            Ref::new("IfStatementGrammar").to_matchable().into(),
+            "ControlFlowBodyGrammar".into(),
+            control_flow_body(blocks()).into(),
         ),
         (
-            "IfStatementGrammar".into(),
+            "ElseBodyGrammar".into(),
+            control_flow_body(else_unindented).into(),
+        ),
+    ]);
+
+    // IF...ELSE statement. The condition gets no indent of its own, as in WHILE, so
+    // `IF NOT EXISTS (\n...\n)` keeps `)` level with IF.
+    dialect.add([(
+        "IfStatementSegment".into(),
+        NodeMatcher::new(SyntaxKind::IfThenStatement, |_| {
             Sequence::new(vec![
                 Ref::keyword("IF").to_matchable(),
                 Ref::new("ExpressionSegment").to_matchable(),
-                Ref::new("StatementSegment").to_matchable(),
+                Ref::new("ControlFlowBodyGrammar").to_matchable(),
                 Sequence::new(vec![
+                    // Do not remove: SQL Server accepts ; after the IF branch, before ELSE.
+                    Ref::new("DelimiterGrammar").optional().to_matchable(),
                     Ref::keyword("ELSE").to_matchable(),
-                    Ref::new("StatementSegment").to_matchable(),
+                    Ref::new("ElseBodyGrammar").to_matchable(),
                 ])
                 .config(|this| this.optional())
                 .to_matchable(),
             ])
             .to_matchable()
-            .into(),
-        ),
-    ]);
+        })
+        .to_matchable()
+        .into(),
+    )]);
 
     // WHILE loop
-    dialect.add([
-        (
-            "WhileStatementSegment".into(),
-            Ref::new("WhileStatementGrammar").to_matchable().into(),
-        ),
-        (
-            "WhileStatementGrammar".into(),
+    dialect.add([(
+        "WhileStatementSegment".into(),
+        NodeMatcher::new(SyntaxKind::WhileStatement, |_| {
             Sequence::new(vec![
                 Ref::keyword("WHILE").to_matchable(),
                 Ref::new("ExpressionSegment").to_matchable(),
-                Ref::new("StatementSegment").to_matchable(),
+                Ref::new("ControlFlowBodyGrammar").to_matchable(),
             ])
+            .to_matchable()
+        })
+        .to_matchable()
+        .into(),
+    )]);
+
+    // BREAK and CONTINUE leave or restart the innermost WHILE loop.
+    dialect.add([
+        (
+            "BreakStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::BreakStatement, |_| {
+                Ref::keyword("BREAK").to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "ContinueStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::ContinueStatement, |_| {
+                Ref::keyword("CONTINUE").to_matchable()
+            })
             .to_matchable()
             .into(),
         ),
@@ -3600,7 +3660,7 @@ pub fn raw_dialect() -> Dialect {
         "StatementSegment",
         one_of(vec![
             // T-SQL specific statements (BEGIN...END blocks must come first to avoid transaction conflicts)
-            Ref::new("BeginEndBlockGrammar").to_matchable(),
+            Ref::new("BeginEndBlockSegment").to_matchable(),
             Ref::new("TryBlockSegment").to_matchable(),
             Ref::new("AtomicBlockSegment").to_matchable(),
             Ref::new("DeclareCursorStatementSegment").to_matchable(),
@@ -3622,8 +3682,10 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("PrintStatementGrammar").to_matchable(),
             Ref::new("RaiserrorStatementSegment").to_matchable(),
             Ref::new("ReturnStatementSegment").to_matchable(),
-            Ref::new("IfStatementGrammar").to_matchable(),
-            Ref::new("WhileStatementGrammar").to_matchable(),
+            Ref::new("IfStatementSegment").to_matchable(),
+            Ref::new("WhileStatementSegment").to_matchable(),
+            Ref::new("BreakStatementSegment").to_matchable(),
+            Ref::new("ContinueStatementSegment").to_matchable(),
             Ref::new("GotoStatementSegment").to_matchable(),
             Ref::new("LabelSegment").to_matchable(),
             Ref::new("UseStatementGrammar").to_matchable(),
@@ -3713,17 +3775,21 @@ pub fn raw_dialect() -> Dialect {
     );
 
     // T-SQL CREATE TRIGGER uses ON before the event timing and supports
-    // CREATE OR ALTER.
+    // ALTER and CREATE OR ALTER.
     dialect.replace_grammar(
         "CreateTriggerStatementSegment",
         NodeMatcher::new(SyntaxKind::CreateTrigger, |_| {
             Sequence::new(vec![
-                Ref::keyword("CREATE").to_matchable(),
-                Sequence::new(vec![
-                    Ref::keyword("OR").to_matchable(),
+                one_of(vec![
+                    Ref::keyword("CREATE").to_matchable(),
                     Ref::keyword("ALTER").to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("CREATE").to_matchable(),
+                        Ref::keyword("OR").to_matchable(),
+                        Ref::keyword("ALTER").to_matchable(),
+                    ])
+                    .to_matchable(),
                 ])
-                .config(|this| this.optional())
                 .to_matchable(),
                 Ref::keyword("TRIGGER").to_matchable(),
                 Ref::new("TriggerReferenceSegment").to_matchable(),
@@ -6965,20 +7031,23 @@ pub fn raw_dialect() -> Dialect {
         ),
         (
             "AtomicBlockSegment".into(),
-            Sequence::new(vec![
-                Ref::keyword("BEGIN").to_matchable(),
-                Ref::keyword("ATOMIC").to_matchable(),
-                Ref::keyword("WITH").to_matchable(),
-                Bracketed::new(vec![
-                    Delimited::new(vec![Ref::new("AtomicBlockOptionGrammar").to_matchable()])
-                        .to_matchable(),
+            NodeMatcher::new(SyntaxKind::AtomicBeginEndBlock, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("BEGIN").to_matchable(),
+                    Ref::keyword("ATOMIC").to_matchable(),
+                    Ref::keyword("WITH").to_matchable(),
+                    Bracketed::new(vec![
+                        Delimited::new(vec![Ref::new("AtomicBlockOptionGrammar").to_matchable()])
+                            .to_matchable(),
+                    ])
+                    .to_matchable(),
+                    MetaSegment::indent().to_matchable(),
+                    Ref::new("OneOrMoreStatementsGrammar").to_matchable(),
+                    MetaSegment::dedent().to_matchable(),
+                    Ref::keyword("END").to_matchable(),
                 ])
-                .to_matchable(),
-                MetaSegment::indent().to_matchable(),
-                Ref::new("OneOrMoreStatementsGrammar").to_matchable(),
-                MetaSegment::dedent().to_matchable(),
-                Ref::keyword("END").to_matchable(),
-            ])
+                .to_matchable()
+            })
             .to_matchable()
             .into(),
         ),

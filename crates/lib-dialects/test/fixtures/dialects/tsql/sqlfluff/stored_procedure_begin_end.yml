@@ -11,47 +11,48 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - quoted_literal: '''Weekend'''
-          - statement_terminator: ;
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: select
-                - select_clause_element:
-                  - column_reference:
-                    - naked_identifier: a
-              - from_clause:
-                - keyword: from
-                - from_expression:
-                  - from_expression_element:
-                    - table_expression:
-                      - table_reference:
-                        - object_reference:
-                          - naked_identifier: tbl1
-          - statement_terminator: ;
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: select
-                - select_clause_element:
-                  - column_reference:
-                    - naked_identifier: b
-              - from_clause:
-                - keyword: from
-                - from_expression:
-                  - from_expression_element:
-                    - table_expression:
-                      - table_reference:
-                        - object_reference:
-                          - naked_identifier: tbl2
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - quoted_literal: '''Weekend'''
+            - statement_terminator: ;
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: select
+                  - select_clause_element:
+                    - column_reference:
+                      - naked_identifier: a
+                - from_clause:
+                  - keyword: from
+                  - from_expression:
+                    - from_expression_element:
+                      - table_expression:
+                        - table_reference:
+                          - object_reference:
+                            - naked_identifier: tbl1
+            - statement_terminator: ;
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: select
+                  - select_clause_element:
+                    - column_reference:
+                      - naked_identifier: b
+                - from_clause:
+                  - keyword: from
+                  - from_expression:
+                    - from_expression_element:
+                      - table_expression:
+                        - table_reference:
+                          - object_reference:
+                            - naked_identifier: tbl2
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -89,14 +90,15 @@ file:
             - keyword: ON
         - statement_terminator: ;
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - quoted_literal: '''8'''
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - quoted_literal: '''8'''
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -137,14 +139,15 @@ file:
             - keyword: ON
         - statement_terminator: ;
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - quoted_literal: '''8'''
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - quoted_literal: '''8'''
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -182,87 +185,90 @@ file:
             - keyword: ON
         - statement_terminator: ;
         - statement:
-          - keyword: BEGIN
-          - statement:
+          - begin_end_block:
             - keyword: BEGIN
-            - keyword: TRY
             - statement:
-              - select_statement:
-                - select_clause:
-                  - keyword: SELECT
-                  - select_clause_element:
-                    - quoted_literal: '''8'''
-            - statement_terminator: ;
-            - keyword: END
-            - keyword: TRY
-            - keyword: BEGIN
-            - keyword: CATCH
-            - statement:
-              - set_local_variable_segment:
-                - keyword: SET
-                - tsql_variable: '@v_nSysErrorNum'
-                - assignment_operator:
-                  - raw_comparison_operator: =
-                - expression:
-                  - function:
-                    - function_name:
-                      - function_name_identifier: ERROR_NUMBER
-                    - function_contents:
-                      - bracketed:
-                        - start_bracket: (
-                        - end_bracket: )
-            - statement_terminator: ;
-            - statement:
-              - set_local_variable_segment:
-                - keyword: SET
-                - tsql_variable: '@v_vchCode'
-                - assignment_operator:
-                  - raw_comparison_operator: =
-                - expression:
-                  - function:
-                    - function_name:
-                      - function_name_identifier: ERROR_LINE
-                    - function_contents:
-                      - bracketed:
-                        - start_bracket: (
-                        - end_bracket: )
-            - statement_terminator: ;
-            - statement:
-              - set_local_variable_segment:
-                - keyword: SET
-                - tsql_variable: '@v_vchMsg'
-                - assignment_operator:
-                  - raw_comparison_operator: =
-                - expression:
-                  - quoted_literal: N'Missing control type.'
-            - statement_terminator: ;
-            - statement:
-              - set_local_variable_segment:
-                - keyword: SET
-                - tsql_variable: '@v_vchMsg'
-                - assignment_operator:
-                  - raw_comparison_operator: =
-                - expression:
-                  - parameterized_expression:
+              - try_catch:
+                - keyword: BEGIN
+                - keyword: TRY
+                - statement:
+                  - select_statement:
+                    - select_clause:
+                      - keyword: SELECT
+                      - select_clause_element:
+                        - quoted_literal: '''8'''
+                - statement_terminator: ;
+                - keyword: END
+                - keyword: TRY
+                - keyword: BEGIN
+                - keyword: CATCH
+                - statement:
+                  - set_local_variable_segment:
+                    - keyword: SET
+                    - tsql_variable: '@v_nSysErrorNum'
+                    - assignment_operator:
+                      - raw_comparison_operator: =
+                    - expression:
+                      - function:
+                        - function_name:
+                          - function_name_identifier: ERROR_NUMBER
+                        - function_contents:
+                          - bracketed:
+                            - start_bracket: (
+                            - end_bracket: )
+                - statement_terminator: ;
+                - statement:
+                  - set_local_variable_segment:
+                    - keyword: SET
+                    - tsql_variable: '@v_vchCode'
+                    - assignment_operator:
+                      - raw_comparison_operator: =
+                    - expression:
+                      - function:
+                        - function_name:
+                          - function_name_identifier: ERROR_LINE
+                        - function_contents:
+                          - bracketed:
+                            - start_bracket: (
+                            - end_bracket: )
+                - statement_terminator: ;
+                - statement:
+                  - set_local_variable_segment:
+                    - keyword: SET
                     - tsql_variable: '@v_vchMsg'
-                  - binary_operator: +
-                  - quoted_literal: N' SQL Error = '
-                  - binary_operator: +
-                  - function:
-                    - function_name:
-                      - function_name_identifier: ERROR_MESSAGE
-                    - function_contents:
-                      - bracketed:
-                        - start_bracket: (
-                        - end_bracket: )
-            - statement_terminator: ;
-            - statement:
-              - keyword: GOTO
-              - naked_identifier: ERROR_HANDLER
-            - statement_terminator: ;
+                    - assignment_operator:
+                      - raw_comparison_operator: =
+                    - expression:
+                      - quoted_literal: N'Missing control type.'
+                - statement_terminator: ;
+                - statement:
+                  - set_local_variable_segment:
+                    - keyword: SET
+                    - tsql_variable: '@v_vchMsg'
+                    - assignment_operator:
+                      - raw_comparison_operator: =
+                    - expression:
+                      - parameterized_expression:
+                        - tsql_variable: '@v_vchMsg'
+                      - binary_operator: +
+                      - quoted_literal: N' SQL Error = '
+                      - binary_operator: +
+                      - function:
+                        - function_name:
+                          - function_name_identifier: ERROR_MESSAGE
+                        - function_contents:
+                          - bracketed:
+                            - start_bracket: (
+                            - end_bracket: )
+                - statement_terminator: ;
+                - statement:
+                  - goto_statement:
+                    - keyword: GOTO
+                    - naked_identifier: ERROR_HANDLER
+                - statement_terminator: ;
+                - keyword: END
+                - keyword: CATCH
             - keyword: END
-            - keyword: CATCH
-          - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO

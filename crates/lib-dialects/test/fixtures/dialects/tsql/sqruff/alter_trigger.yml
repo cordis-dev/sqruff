@@ -1,0 +1,40 @@
+file:
+- batch:
+  - statement:
+    - create_trigger_statement:
+      - create_trigger:
+        - keyword: ALTER
+        - keyword: TRIGGER
+        - trigger_reference:
+          - naked_identifier: dbo
+          - dot: .
+          - naked_identifier: tr
+        - keyword: ON
+        - table_reference:
+          - object_reference:
+            - naked_identifier: dbo
+            - dot: .
+            - naked_identifier: t
+        - keyword: AFTER
+        - keyword: INSERT
+        - keyword: AS
+        - procedure_statement:
+          - statement:
+            - begin_end_block:
+              - keyword: BEGIN
+              - statement:
+                - set_segment:
+                  - keyword: SET
+                  - keyword: NOCOUNT
+                  - keyword: ON
+              - statement_terminator: ;
+              - statement:
+                - select_statement:
+                  - select_clause:
+                    - keyword: SELECT
+                    - select_clause_element:
+                      - integer_literal: '1'
+              - statement_terminator: ;
+              - keyword: END
+  - go_statement:
+    - keyword: GO

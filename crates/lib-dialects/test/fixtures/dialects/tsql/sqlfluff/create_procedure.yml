@@ -9,15 +9,16 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -33,15 +34,16 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -55,15 +57,16 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -77,15 +80,16 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -101,15 +105,16 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -125,15 +130,16 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -213,59 +219,62 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - set_local_variable_segment:
-              - keyword: SET
-              - tsql_variable: '@output'
-              - assignment_operator:
-                - raw_comparison_operator: =
-              - expression:
-                - bracketed:
-                  - start_bracket: (
-                  - expression:
-                    - select_statement:
-                      - select_clause:
-                        - keyword: SELECT
-                        - select_clause_element:
-                          - column_reference:
-                            - naked_identifier: tinyint_value
-                      - from_clause:
-                        - keyword: FROM
-                        - from_expression:
-                          - from_expression_element:
-                            - table_expression:
-                              - table_reference:
-                                - object_reference:
-                                  - naked_identifier: dbo
-                                  - dot: .
-                                  - naked_identifier: TEST
-                  - end_bracket: )
-          - statement_terminator: ;
-          - statement:
-            - keyword: IF
-            - expression:
-              - parameterized_expression:
-                - tsql_variable: '@id'
-              - keyword: IS
-              - null_literal: 'NULL'
+          - begin_end_block:
+            - keyword: BEGIN
             - statement:
-              - keyword: BEGIN
-              - statement:
-                - select_statement:
-                  - select_clause:
-                    - keyword: SELECT
-                    - select_clause_element:
-                      - parameterized_expression:
-                        - tsql_variable: '@bar'
-                    - comma: ','
-                    - select_clause_element:
-                      - parameterized_expression:
-                        - tsql_variable: '@fooReadonly'
-              - statement_terminator: ;
-              - keyword: END
-          - statement_terminator: ;
-          - keyword: END
+              - set_local_variable_segment:
+                - keyword: SET
+                - tsql_variable: '@output'
+                - assignment_operator:
+                  - raw_comparison_operator: =
+                - expression:
+                  - bracketed:
+                    - start_bracket: (
+                    - expression:
+                      - select_statement:
+                        - select_clause:
+                          - keyword: SELECT
+                          - select_clause_element:
+                            - column_reference:
+                              - naked_identifier: tinyint_value
+                        - from_clause:
+                          - keyword: FROM
+                          - from_expression:
+                            - from_expression_element:
+                              - table_expression:
+                                - table_reference:
+                                  - object_reference:
+                                    - naked_identifier: dbo
+                                    - dot: .
+                                    - naked_identifier: TEST
+                    - end_bracket: )
+            - statement_terminator: ;
+            - statement:
+              - if_then_statement:
+                - keyword: IF
+                - expression:
+                  - parameterized_expression:
+                    - tsql_variable: '@id'
+                  - keyword: IS
+                  - null_literal: 'NULL'
+                - statement:
+                  - begin_end_block:
+                    - keyword: BEGIN
+                    - statement:
+                      - select_statement:
+                        - select_clause:
+                          - keyword: SELECT
+                          - select_clause_element:
+                            - parameterized_expression:
+                              - tsql_variable: '@bar'
+                          - comma: ','
+                          - select_clause_element:
+                            - parameterized_expression:
+                              - tsql_variable: '@fooReadonly'
+                    - statement_terminator: ;
+                    - keyword: END
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -312,15 +321,16 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -369,20 +379,21 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - parameterized_expression:
-                    - tsql_variable: '@id'
-                - comma: ','
-                - select_clause_element:
-                  - parameterized_expression:
-                    - tsql_variable: '@bar'
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - parameterized_expression:
+                      - tsql_variable: '@id'
+                  - comma: ','
+                  - select_clause_element:
+                    - parameterized_expression:
+                      - tsql_variable: '@bar'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -416,46 +427,47 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - keyword: ATOMIC
-          - keyword: WITH
-          - bracketed:
-            - start_bracket: (
-            - keyword: LANGUAGE
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - quoted_literal: N'us_english'
-            - comma: ','
-            - keyword: TRANSACTION
-            - keyword: ISOLATION
-            - keyword: LEVEL
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - naked_identifier: SERIALIZABLE
-            - comma: ','
-            - keyword: DATEFIRST
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - numeric_literal: '10'
-            - comma: ','
-            - keyword: DATEFORMAT
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - naked_identifier: dym
-            - comma: ','
-            - keyword: DELAYED_DURABILITY
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - keyword: ON
-            - end_bracket: )
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - atomic_begin_end_block:
+            - keyword: BEGIN
+            - keyword: ATOMIC
+            - keyword: WITH
+            - bracketed:
+              - start_bracket: (
+              - keyword: LANGUAGE
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - quoted_literal: N'us_english'
+              - comma: ','
+              - keyword: TRANSACTION
+              - keyword: ISOLATION
+              - keyword: LEVEL
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - naked_identifier: SERIALIZABLE
+              - comma: ','
+              - keyword: DATEFIRST
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - numeric_literal: '10'
+              - comma: ','
+              - keyword: DATEFORMAT
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - naked_identifier: dym
+              - comma: ','
+              - keyword: DELAYED_DURABILITY
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - keyword: ON
+              - end_bracket: )
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -489,31 +501,32 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - keyword: ATOMIC
-          - keyword: WITH
-          - bracketed:
-            - start_bracket: (
-            - keyword: TRANSACTION
-            - keyword: ISOLATION
-            - keyword: LEVEL
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - naked_identifier: SNAPSHOT
-            - comma: ','
-            - keyword: LANGUAGE
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - quoted_literal: '''us_english'''
-            - end_bracket: )
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - atomic_begin_end_block:
+            - keyword: BEGIN
+            - keyword: ATOMIC
+            - keyword: WITH
+            - bracketed:
+              - start_bracket: (
+              - keyword: TRANSACTION
+              - keyword: ISOLATION
+              - keyword: LEVEL
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - naked_identifier: SNAPSHOT
+              - comma: ','
+              - keyword: LANGUAGE
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - quoted_literal: '''us_english'''
+              - end_bracket: )
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -547,42 +560,43 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - keyword: ATOMIC
-          - keyword: WITH
-          - bracketed:
-            - start_bracket: (
-            - keyword: TRANSACTION
-            - keyword: ISOLATION
-            - keyword: LEVEL
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - keyword: REPEATABLE
-            - keyword: READ
-            - comma: ','
-            - keyword: LANGUAGE
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - quoted_literal: N'us_english'
-            - comma: ','
-            - keyword: DELAYED_DURABILITY
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - keyword: OFF
-            - comma: ','
-            - keyword: DATEFORMAT
-            - comparison_operator:
-              - raw_comparison_operator: =
-            - naked_identifier: myd
-            - end_bracket: )
-          - statement:
-            - select_statement:
-              - select_clause:
-                - keyword: SELECT
-                - select_clause_element:
-                  - integer_literal: '1'
-          - statement_terminator: ;
-          - keyword: END
+          - atomic_begin_end_block:
+            - keyword: BEGIN
+            - keyword: ATOMIC
+            - keyword: WITH
+            - bracketed:
+              - start_bracket: (
+              - keyword: TRANSACTION
+              - keyword: ISOLATION
+              - keyword: LEVEL
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - keyword: REPEATABLE
+              - keyword: READ
+              - comma: ','
+              - keyword: LANGUAGE
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - quoted_literal: N'us_english'
+              - comma: ','
+              - keyword: DELAYED_DURABILITY
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - keyword: OFF
+              - comma: ','
+              - keyword: DATEFORMAT
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - naked_identifier: myd
+              - end_bracket: )
+            - statement:
+              - select_statement:
+                - select_clause:
+                  - keyword: SELECT
+                  - select_clause_element:
+                    - integer_literal: '1'
+            - statement_terminator: ;
+            - keyword: END
         - statement_terminator: ;
   - go_statement:
     - keyword: GO
@@ -705,20 +719,21 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - set_segment:
-              - keyword: SET
-              - keyword: NOCOUNT
-              - keyword: ON
-          - statement_terminator: ;
-          - statement:
-            - set_segment:
-              - keyword: SET
-              - keyword: XACT_ABORT
-              - keyword: ON
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - set_segment:
+                - keyword: SET
+                - keyword: NOCOUNT
+                - keyword: ON
+            - statement_terminator: ;
+            - statement:
+              - set_segment:
+                - keyword: SET
+                - keyword: XACT_ABORT
+                - keyword: ON
+            - statement_terminator: ;
+            - keyword: END
   - go_statement:
     - keyword: GO
 - batch:
@@ -735,15 +750,16 @@ file:
       - keyword: AS
       - procedure_statement:
         - statement:
-          - keyword: BEGIN
-          - statement:
-            - set_segment:
-              - keyword: SET
-              - keyword: NOCOUNT
-              - comma: ','
-              - keyword: XACT_ABORT
-              - keyword: ON
-          - statement_terminator: ;
-          - keyword: END
+          - begin_end_block:
+            - keyword: BEGIN
+            - statement:
+              - set_segment:
+                - keyword: SET
+                - keyword: NOCOUNT
+                - comma: ','
+                - keyword: XACT_ABORT
+                - keyword: ON
+            - statement_terminator: ;
+            - keyword: END
   - go_statement:
     - keyword: GO
