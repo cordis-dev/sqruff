@@ -102,7 +102,7 @@ use_repo(pnpm, "pnpm")
 playwright = use_extension("@rules_playwright//playwright:extensions.bzl", "playwright")
 playwright.repo(
     name = "playwright",
-    playwright_version = "1.64.1",
+    playwright_version = "1.65.1",
 )
 use_repo(playwright, "playwright")
 
@@ -111,8 +111,8 @@ rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 rust.toolchain(
     edition = "2024",
     extra_target_triples = ["wasm32-unknown-unknown", "wasm32-wasip2"],
-    rustfmt_version = "1.99.0",
-    versions = ["1.99.0"],
+    rustfmt_version = "1.100.1",
+    versions = ["1.100.1"],
 )
 use_repo(rust, "rust_toolchains")
 
