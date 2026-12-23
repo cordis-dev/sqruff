@@ -1670,7 +1670,7 @@ Apache Doris SQL dialect, based on MySQL.
 ```
 
 <details>
-<summary>Segment types (274)</summary>
+<summary>Segment types (275)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -1753,6 +1753,7 @@ Apache Doris SQL dialect, based on MySQL.
 <li><code>definer_segment</code></li>
 <li><code>delete_statement</code></li>
 <li><code>delete_target_table</code></li>
+<li><code>delimiter_argument</code></li>
 <li><code>delimiter_statement</code></li>
 <li><code>describe_statement</code></li>
 <li><code>distribution_segment</code></li>
@@ -3735,7 +3736,7 @@ MariaDB SQL dialect, a community-developed fork of MySQL.
 ```
 
 <details>
-<summary>Segment types (275)</summary>
+<summary>Segment types (276)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -3818,6 +3819,7 @@ MariaDB SQL dialect, a community-developed fork of MySQL.
 <li><code>definer_segment</code></li>
 <li><code>delete_statement</code></li>
 <li><code>delete_target_table</code></li>
+<li><code>delimiter_argument</code></li>
 <li><code>delimiter_statement</code></li>
 <li><code>describe_statement</code></li>
 <li><code>divide</code></li>
@@ -4339,7 +4341,7 @@ MySQL SQL dialect for the popular open-source database.
 ```
 
 <details>
-<summary>Segment types (267)</summary>
+<summary>Segment types (268)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -4422,6 +4424,7 @@ MySQL SQL dialect for the popular open-source database.
 <li><code>definer_segment</code></li>
 <li><code>delete_statement</code></li>
 <li><code>delete_target_table</code></li>
+<li><code>delimiter_argument</code></li>
 <li><code>delimiter_statement</code></li>
 <li><code>describe_statement</code></li>
 <li><code>divide</code></li>
@@ -6665,7 +6668,7 @@ StarRocks SQL dialect for real-time analytical workloads.
 ```
 
 <details>
-<summary>Segment types (283)</summary>
+<summary>Segment types (284)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -6749,6 +6752,7 @@ StarRocks SQL dialect for real-time analytical workloads.
 <li><code>definer_segment</code></li>
 <li><code>delete_statement</code></li>
 <li><code>delete_target_table</code></li>
+<li><code>delimiter_argument</code></li>
 <li><code>delimiter_statement</code></li>
 <li><code>describe_statement</code></li>
 <li><code>distribution_segment</code></li>

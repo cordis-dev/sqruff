@@ -1,0 +1,368 @@
+file:
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: getNthHighestSalary
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter: N
+        - data_type:
+          - data_type_identifier: INT
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - data_type_identifier: INT
+    - function_definition:
+      - transaction_statement:
+        - keyword: BEGIN
+        - statement:
+          - set_statement:
+            - keyword: SET
+            - variable: N
+            - comparison_operator:
+              - raw_comparison_operator: =
+            - expression:
+              - column_reference:
+                - naked_identifier: N
+              - binary_operator: '-'
+              - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - return_statement:
+    - keyword: RETURN
+    - expression:
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - function:
+            - function_name:
+              - function_name_identifier: SELECT
+            - function_contents:
+              - bracketed:
+                - start_bracket: (
+                - expression:
+                  - select_statement:
+                    - select_clause:
+                      - keyword: SELECT
+                      - select_clause_modifier:
+                        - keyword: DISTINCT
+                      - select_clause_element:
+                        - column_reference:
+                          - naked_identifier: Salary
+                    - from_clause:
+                      - keyword: FROM
+                      - from_expression:
+                        - from_expression_element:
+                          - table_expression:
+                            - table_reference:
+                              - naked_identifier: Employee
+                    - orderby_clause:
+                      - keyword: ORDER
+                      - keyword: BY
+                      - column_reference:
+                        - naked_identifier: Salary
+                      - keyword: DESC
+                    - limit_clause:
+                      - keyword: LIMIT
+                      - numeric_literal: '1'
+                      - keyword: OFFSET
+                      - expression:
+                        - column_reference:
+                          - naked_identifier: N
+                - end_bracket: )
+        - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: END
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f0
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter: a
+        - data_type:
+          - data_type_identifier: INT
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - data_type_identifier: INT
+    - function_definition:
+      - return_statement:
+        - keyword: RETURN
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f1
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - data_type_identifier: INT
+    - characteristic_statement:
+      - keyword: NO
+      - keyword: SQL
+    - function_definition:
+      - return_statement:
+        - keyword: RETURN
+        - expression:
+          - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f2
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter: a
+        - data_type:
+          - data_type_identifier: INT
+        - comma: ','
+        - parameter: b
+        - data_type:
+          - data_type_identifier: TEXT
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - data_type_identifier: INT
+    - characteristic_statement:
+      - keyword: READS
+      - keyword: SQL
+      - keyword: DATA
+    - function_definition:
+      - return_statement:
+        - keyword: RETURN
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f3
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter: a
+        - data_type:
+          - data_type_identifier: INT
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - data_type_identifier: INT
+    - characteristic_statement:
+      - keyword: SQL
+      - keyword: SECURITY
+      - keyword: DEFINER
+    - function_definition:
+      - return_statement:
+        - keyword: RETURN
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f4
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter: a
+        - data_type:
+          - data_type_identifier: INT
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - data_type_identifier: INT
+    - characteristic_statement:
+      - comment_clause:
+        - keyword: COMMENT
+        - quoted_literal: '''comment only'''
+    - function_definition:
+      - return_statement:
+        - keyword: RETURN
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f5
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter: a
+        - data_type:
+          - data_type_identifier: INT
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - data_type_identifier: INT
+    - characteristic_statement:
+      - keyword: LANGUAGE
+      - keyword: SQL
+      - keyword: NOT
+      - keyword: DETERMINISTIC
+      - keyword: CONTAINS
+      - keyword: SQL
+      - keyword: SQL
+      - keyword: SECURITY
+      - keyword: INVOKER
+      - comment_clause:
+        - keyword: COMMENT
+        - quoted_literal: '''last'''
+    - function_definition:
+      - return_statement:
+        - keyword: RETURN
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f6
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter: a
+        - data_type:
+          - data_type_identifier: INT
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - data_type_identifier: INT
+    - characteristic_statement:
+      - comment_clause:
+        - keyword: COMMENT
+        - quoted_literal: '''first'''
+      - keyword: NO
+      - keyword: SQL
+      - comment_clause:
+        - keyword: COMMENT
+        - quoted_literal: '''second'''
+      - keyword: DETERMINISTIC
+    - function_definition:
+      - return_statement:
+        - keyword: RETURN
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - definer_segment:
+      - keyword: DEFINER
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - role_reference:
+        - quoted_identifier: '`u`'
+        - at_sign_literal: '@'
+        - quoted_identifier: '`localhost`'
+    - keyword: FUNCTION
+    - keyword: IF
+    - keyword: NOT
+    - keyword: EXISTS
+    - function_name:
+      - quoted_identifier: '`zz`'
+      - dot: .
+      - quoted_identifier: '`f7`'
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter: a
+        - data_type:
+          - data_type_identifier: VARCHAR
+          - bracketed_arguments:
+            - bracketed:
+              - start_bracket: (
+              - numeric_literal: '255'
+              - end_bracket: )
+        - keyword: CHARACTER
+        - keyword: SET
+        - character_set: utf8mb4
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - data_type_identifier: VARCHAR
+      - bracketed_arguments:
+        - bracketed:
+          - start_bracket: (
+          - numeric_literal: '255'
+          - end_bracket: )
+    - keyword: CHARSET
+    - character_set: utf8mb4
+    - keyword: COLLATE
+    - collation_reference:
+      - naked_identifier: utf8mb4_bin
+    - function_definition:
+      - return_statement:
+        - keyword: RETURN
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - create_procedure_statement:
+    - keyword: CREATE
+    - keyword: PROCEDURE
+    - function_name:
+      - function_name_identifier: p1
+    - procedure_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - end_bracket: )
+    - characteristic_statement:
+      - comment_clause:
+        - keyword: COMMENT
+        - quoted_literal: '''first'''
+      - keyword: SQL
+      - keyword: SECURITY
+      - keyword: INVOKER
+      - keyword: MODIFIES
+      - keyword: SQL
+      - keyword: DATA
+    - function_definition:
+      - transaction_statement:
+        - keyword: BEGIN
+        - statement:
+          - select_statement:
+            - select_clause:
+              - keyword: SELECT
+              - select_clause_element:
+                - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: END
+- statement_terminator: ;

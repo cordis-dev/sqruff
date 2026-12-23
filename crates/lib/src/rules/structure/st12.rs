@@ -1,6 +1,7 @@
 use hashbrown::HashMap;
 use sqruff_lib_core::dialects::syntax::SyntaxKind;
 use sqruff_lib_core::lint_fix::LintFix;
+use sqruff_lib_core::parser::segments::ErasedSegment;
 
 use crate::core::config::Value;
 use crate::core::rules::context::RuleContext;
@@ -10,11 +11,11 @@ use crate::core::rules::{Erased, ErasedRule, LintResult, Rule, RuleGroups};
 #[derive(Debug, Default, Clone)]
 pub struct RuleST12;
 
-fn is_semicolon(kind: SyntaxKind) -> bool {
+fn is_semicolon(segment: &ErasedSegment) -> bool {
     matches!(
-        kind,
+        segment.get_type(),
         SyntaxKind::StatementTerminator | SyntaxKind::Semicolon
-    )
+    ) && segment.raw() == ";"
 }
 
 impl Rule for RuleST12 {
@@ -66,7 +67,7 @@ SELECT 1;
         let mut i = 0;
 
         while i < all_segments.len() {
-            if !is_semicolon(all_segments[i].get_type()) {
+            if !is_semicolon(&all_segments[i]) {
                 i += 1;
                 continue;
             }
@@ -89,7 +90,7 @@ SELECT 1;
                     i += 1;
                 }
 
-                if i < all_segments.len() && is_semicolon(all_segments[i].get_type()) {
+                if i < all_segments.len() && is_semicolon(&all_segments[i]) {
                     for seg in &all_segments[ws_start..i] {
                         if !seg.is_meta() {
                             fixes.push(LintFix::delete(seg.clone()));

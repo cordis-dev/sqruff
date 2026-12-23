@@ -467,6 +467,7 @@ pub enum SyntaxKind {
     DefinitionParameters,
     DeleteStatement,
     DeleteTargetTable,
+    DelimiterArgument,
     DelimiterStatement,
     DenyStatement,
     DescDatashareStatement,

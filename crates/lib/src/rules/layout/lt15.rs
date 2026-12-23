@@ -224,6 +224,16 @@ impl RuleLT15 {
             })
             .collect();
 
+        // In `END;` followed by a MySQL `$$`, the delimiter still ends the statement
+        // before the gap.
+        if following
+            .iter()
+            .find(|seg| seg.is_code())
+            .is_some_and(|seg| seg.is_type(SyntaxKind::StatementTerminator))
+        {
+            return false;
+        }
+
         if shares_line {
             // Whitespace and trailing comments are skipped rather than treated as
             // the end of the search: `SELECT a; -- x` still ends its line at the

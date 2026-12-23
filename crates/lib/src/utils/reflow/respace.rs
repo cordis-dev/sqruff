@@ -42,6 +42,26 @@ fn would_start_comment(prev_block: Option<&ReflowBlock>, next_block: Option<&Ref
     marker == INLINE_COMMENT_MARKER
 }
 
+/// Would removing the whitespace merge a delimiter set with MySQL's `DELIMITER` into the
+/// code before it? `t GO` would become `tGO`, and in `END; ;;` the delimiter would start
+/// one character too early.
+fn would_merge_delimiter(
+    prev_block: Option<&ReflowBlock>,
+    next_block: Option<&ReflowBlock>,
+) -> bool {
+    let (Some(prev_block), Some(next_block)) = (prev_block, next_block) else {
+        return false;
+    };
+    let delimiter = next_block.segment();
+    let mut chars = delimiter.raw().chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    delimiter.is_type(SyntaxKind::StatementTerminator)
+        && (first.is_alphanumeric()
+            || chars.next().is_some() && prev_block.segment().raw().ends_with(first))
+}
+
 fn construct_alignment_whitespace(width: usize, indent_unit: IndentUnit) -> String {
     match indent_unit {
         IndentUnit::Tab => "\t".repeat(width),
@@ -540,6 +560,9 @@ pub fn handle_respace_inline_with_space(
             // Removing the whitespace would comment out the rest of the line.
             // Leave it alone and don't raise a violation - there is no edit the
             // user could make here which would satisfy the constraint.
+            return (segment_buffer, vec![]);
+        }
+        if would_merge_delimiter(prev_block, next_block) {
             return (segment_buffer, vec![]);
         }
 

@@ -104,9 +104,7 @@ so `require_final_semicolon` has no effect there. Control flow (`BEGIN...END`,
                 let mut res = None;
                 if segment.is_type(SyntaxKind::StatementTerminator) {
                     // T-SQL statement terminators are peers of statements inside a batch.
-                    if Self::is_segment_semicolon(segment)
-                        && !Self::is_delimiter_argument(&container.segments()[..idx])
-                    {
+                    if Self::is_segment_semicolon(segment) {
                         res = self.handle_semicolon(
                             context.tables,
                             segment.clone(),
@@ -148,20 +146,6 @@ impl RuleCV06 {
 
     fn is_line_comment(segment: &ErasedSegment) -> bool {
         segment.is_comment() && !segment.is_type(SyntaxKind::BlockComment)
-    }
-
-    // In MySQL `DELIMITER ;` the semicolon is the new delimiter, not a terminator to move.
-    fn is_delimiter_argument(preceding: &[ErasedSegment]) -> bool {
-        preceding
-            .iter()
-            .rev()
-            .find(|segment| segment.is_code())
-            .is_some_and(|statement| {
-                statement.is_type(SyntaxKind::DelimiterStatement)
-                    || statement
-                        .child(const { &SyntaxSet::single(SyntaxKind::DelimiterStatement) })
-                        .is_some()
-            })
     }
 
     fn get_last_statement(file_segment: &ErasedSegment) -> Option<ErasedSegment> {
@@ -618,8 +602,12 @@ impl RuleCV06 {
                 .take_while(|segment| !segment.is_code())
                 .count(),
         );
-        // A T-SQL terminator is a peer of its statement. Do not add a second one.
-        if rest.first().is_some_and(Self::is_segment_semicolon) {
+        // A T-SQL terminator is a peer of its statement, and a MySQL one can be a custom
+        // delimiter such as `$$`. Do not add a second one.
+        if rest
+            .first()
+            .is_some_and(|next| next.is_type(SyntaxKind::StatementTerminator))
+        {
             return None;
         }
 
@@ -672,8 +660,15 @@ impl RuleCV06 {
         let before_code = after_target.take_while(|s| !s.is_code());
         let before_segment = before_code.filter(|segment: &ErasedSegment| !segment.is_meta());
 
-        // A semicolon before the first statement has no statement to move to.
+        // A semicolon before the first statement or after another terminator has no
+        // statement to move to.
         let first_code = after_target.get(before_code.len(), None)?;
+        if matches!(
+            first_code.get_type(),
+            SyntaxKind::StatementTerminator | SyntaxKind::DelimiterArgument
+        ) {
+            return None;
+        }
 
         // Report on the segment right after the code, as SQLFluff does. It sits on the
         // line where the code ends, which same-line comment checks rely on.

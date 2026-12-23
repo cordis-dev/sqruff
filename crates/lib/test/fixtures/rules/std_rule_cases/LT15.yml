@@ -730,3 +730,20 @@ test_pass_minimum_counts_a_blank_line_after_an_intervening_comment:
     rules:
       layout.newlines:
         minimum_empty_lines_between_statements: 1
+
+test_pass_minimum_mysql_custom_delimiter_after_semicolon:
+  pass_str: |
+    DELIMITER $$
+
+    SELECT 1;
+    $$
+
+    SELECT 2; $$
+
+    SELECT 3$$
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      layout.newlines:
+        minimum_empty_lines_between_statements: 1

@@ -464,11 +464,109 @@ pub struct Lexer {
     regex_caches: Arc<RegexCachePool>,
     matchers: Vec<Matcher>,
     last_resort_lexer: Matcher,
+    has_delimiter_command: bool,
 }
 
 impl<'a> From<&'a Dialect> for Lexer {
     fn from(dialect: &'a Dialect) -> Self {
-        Lexer::new(dialect.lexer_matchers())
+        Lexer {
+            has_delimiter_command: dialect.has_delimiter_command,
+            ..Lexer::new(dialect.lexer_matchers())
+        }
+    }
+}
+
+const DELIMITER_COMMAND: &str = "DELIMITER";
+
+/// The statement delimiter in use while lexing a MySQL client script.
+#[derive(Debug, Default)]
+struct ClientDelimiter<'a> {
+    custom: Option<&'a str>,
+    inside_statement: bool,
+}
+
+impl<'a> ClientDelimiter<'a> {
+    fn lex(&mut self, forward_string: &'a str) -> Option<Match<'a>> {
+        if let Some(delimiter) = self.custom
+            && let Some(rest) = forward_string.strip_prefix(delimiter)
+        {
+            self.inside_statement = false;
+            return Some(Match {
+                forward_string: rest,
+                elements: vec![Element::new(
+                    "client_delimiter",
+                    SyntaxKind::StatementTerminator,
+                    delimiter,
+                )],
+            });
+        }
+
+        if self.inside_statement {
+            return None;
+        }
+        self.lex_command(forward_string)
+    }
+
+    fn lex_command(&mut self, forward_string: &'a str) -> Option<Match<'a>> {
+        let (command, rest) = forward_string.split_at_checked(DELIMITER_COMMAND.len())?;
+        if !command.eq_ignore_ascii_case(DELIMITER_COMMAND) {
+            return None;
+        }
+
+        let from_argument = rest.trim_start_matches([' ', '\t']);
+        let gap = &rest[..rest.len() - from_argument.len()];
+        let argument = from_argument.split(char::is_whitespace).next()?;
+        if gap.is_empty() || argument.is_empty() {
+            return None;
+        }
+
+        self.custom = (argument != ";").then_some(argument);
+        Some(Match {
+            forward_string: &from_argument[argument.len()..],
+            elements: vec![
+                Element::new("word", SyntaxKind::Word, command),
+                Element::new("whitespace", SyntaxKind::Whitespace, gap),
+                Element::new(
+                    "delimiter_argument",
+                    SyntaxKind::DelimiterArgument,
+                    argument,
+                ),
+            ],
+        })
+    }
+
+    /// Where a token must end so that it does not swallow the delimiter, as in `@total$$`.
+    fn token_end(&self, token: &str, kind: SyntaxKind) -> usize {
+        self.custom
+            .filter(|_| !Self::can_contain_delimiter(kind))
+            .and_then(|delimiter| token.find(delimiter))
+            .unwrap_or(token.len())
+    }
+
+    fn can_contain_delimiter(kind: SyntaxKind) -> bool {
+        matches!(
+            kind,
+            SyntaxKind::SingleQuote
+                | SyntaxKind::DoubleQuote
+                | SyntaxKind::BackQuote
+                | SyntaxKind::Comment
+                | SyntaxKind::InlineComment
+                | SyntaxKind::BlockComment
+        )
+    }
+
+    fn advance(&mut self, elements: &[Element]) {
+        for element in elements {
+            match element.syntax_kind {
+                SyntaxKind::Semicolon => self.inside_statement = false,
+                SyntaxKind::Whitespace
+                | SyntaxKind::Newline
+                | SyntaxKind::Comment
+                | SyntaxKind::InlineComment
+                | SyntaxKind::BlockComment => {}
+                _ => self.inside_statement = true,
+            }
+        }
     }
 }
 
@@ -512,6 +610,7 @@ impl Lexer {
                 r"[^\t\n.]*",
                 SyntaxKind::Unlexable,
             ),
+            has_delimiter_command: false,
         }
     }
 
@@ -529,9 +628,10 @@ impl Lexer {
         // Hold one cache for this lexing pass instead, while the pool still
         // permits separate files to be lexed concurrently.
         let mut regex_cache = self.regex_caches.get();
+        let mut client_delimiter = ClientDelimiter::default();
 
         loop {
-            let mut res = self.lex_match(str_buff, &mut regex_cache);
+            let mut res = self.lex_match(str_buff, &mut regex_cache, &mut client_delimiter);
             element_buffer.append(&mut res.elements);
 
             if res.forward_string.is_empty() {
@@ -546,6 +646,7 @@ impl Lexer {
             }
 
             str_buff = resort_res.forward_string;
+            client_delimiter.advance(&resort_res.elements);
             element_buffer.append(&mut resort_res.elements);
         }
 
@@ -589,6 +690,7 @@ impl Lexer {
         &self,
         mut forward_string: &'b str,
         regex_cache: &mut regex_automata::meta::Cache,
+        client_delimiter: &mut ClientDelimiter<'b>,
     ) -> Match<'b> {
         let mut elem_buff = Vec::new();
 
@@ -600,10 +702,19 @@ impl Lexer {
                 };
             }
 
+            if self.has_delimiter_command
+                && let Some(mut match_result) = client_delimiter.lex(forward_string)
+            {
+                elem_buff.append(&mut match_result.elements);
+                forward_string = match_result.forward_string;
+                continue 'main;
+            }
+
             for matcher in &self.matchers {
                 let mut match_result = matcher.matches(forward_string);
 
                 if !match_result.elements.is_empty() {
+                    client_delimiter.advance(&match_result.elements);
                     elem_buff.append(&mut match_result.elements);
                     forward_string = match_result.forward_string;
                     continue 'main;
@@ -615,9 +726,21 @@ impl Lexer {
 
             if let Some(match_) = self.regex.search_half_with(regex_cache, &input) {
                 let (name, kind) = self.syntax_map[match_.pattern().as_usize()];
-                let end = match_.offset();
+                let end = client_delimiter.token_end(&forward_string[..match_.offset()], kind);
+
+                // The part before the delimiter can be another kind of token, as in `5GO`.
+                if end < match_.offset() {
+                    let mut head =
+                        self.lex_match(&forward_string[..end], regex_cache, client_delimiter);
+                    if !head.elements.is_empty() {
+                        elem_buff.append(&mut head.elements);
+                        forward_string = &forward_string[end - head.forward_string.len()..];
+                        continue 'main;
+                    }
+                }
 
                 elem_buff.push(Element::new(name, kind, &forward_string[..end]));
+                client_delimiter.advance(&elem_buff[elem_buff.len() - 1..]);
                 forward_string = &forward_string[end..];
 
                 continue 'main;
@@ -1246,7 +1369,7 @@ mod tests {
 
         let lexer = Lexer::new(&matcher);
         let mut regex_cache = lexer.regex.create_cache();
-        let res = lexer.lex_match(";\n/\n", &mut regex_cache);
+        let res = lexer.lex_match(";\n/\n", &mut regex_cache, &mut ClientDelimiter::default());
         assert_eq!(res.elements[0].text, ";");
         assert_eq!(res.elements[1].text, "\n");
         assert_eq!(res.elements[2].text, "/");
@@ -1303,11 +1426,77 @@ mod tests {
 
         let lexer = Lexer::new(&matchers);
         let mut regex_cache = lexer.regex.create_cache();
-        let res = lexer.lex_match("..#..#..#", &mut regex_cache);
+        let res = lexer.lex_match(
+            "..#..#..#",
+            &mut regex_cache,
+            &mut ClientDelimiter::default(),
+        );
 
         assert_eq!(res.forward_string, "#");
         assert_eq!(res.elements.len(), 5);
         assert_eq!(res.elements[2].text, "#..#");
+    }
+
+    fn lex_client_script(script: &str) -> Vec<(String, SyntaxKind)> {
+        let lexer = Lexer {
+            has_delimiter_command: true,
+            ..Lexer::new(&[
+                Matcher::regex("whitespace", r"[ \n]+", SyntaxKind::Whitespace),
+                Matcher::regex("single_quote", r"'[^']*'", SyntaxKind::SingleQuote),
+                Matcher::regex("word", r"[a-zA-Z0-9$|]+", SyntaxKind::Word),
+                Matcher::string("semicolon", ";", SyntaxKind::Semicolon),
+            ])
+        };
+        let (segments, _) = lexer.lex(&Tables::default(), script);
+        segments
+            .iter()
+            .filter(|segment| {
+                !segment.is_type(SyntaxKind::Whitespace) && !segment.is_type(SyntaxKind::EndOfFile)
+            })
+            .map(|segment| (segment.raw().to_string(), segment.get_type()))
+            .collect()
+    }
+
+    #[test]
+    fn test_parser_lexer_custom_delimiter() {
+        use SyntaxKind::{DelimiterArgument, Semicolon, SingleQuote, StatementTerminator, Word};
+
+        let expected = [
+            ("delimiter", Word),
+            ("$$", DelimiterArgument),
+            ("a", Word),
+            (";", Semicolon),
+            ("'$$'", SingleQuote),
+            ("b", Word),
+            ("$$", StatementTerminator),
+            ("DELIMITER", Word),
+            (";", DelimiterArgument),
+            ("c$$", Word),
+            (";", Semicolon),
+        ]
+        .map(|(raw, kind)| (raw.to_string(), kind));
+
+        assert_eq!(
+            lex_client_script("delimiter $$\na; '$$' b$$\nDELIMITER ;\nc$$;"),
+            expected
+        );
+    }
+
+    #[test]
+    fn test_parser_lexer_delimiter_as_name() {
+        for script in [
+            "SELECT delimiter x",
+            "delimiter",
+            "delimiter\nx",
+            "delimiters x",
+        ] {
+            assert!(
+                lex_client_script(script)
+                    .iter()
+                    .all(|(_, kind)| *kind == SyntaxKind::Word),
+                "{script}"
+            );
+        }
     }
 
     #[test]

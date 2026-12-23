@@ -1012,3 +1012,40 @@ test_pass_tsql_sqlcmd_commands:
   configs:
     core:
       dialect: tsql
+
+test_pass_mysql_custom_delimiter_ends_file:
+  pass_str: |
+    DELIMITER $$
+    SELECT 1$$
+    DELIMITER ;
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      convention.terminator:
+        require_final_semicolon: true
+
+test_pass_mysql_semicolon_after_executable_comment:
+  pass_str: |
+    SELECT 1;
+    /*!50003 SET sql_mode = 1 */ ;
+    DELIMITER ;;
+    SELECT 2;;
+    DELIMITER ;
+    /*!50003 SET sql_mode = 2 */ ;
+  configs:
+    core:
+      dialect: mysql
+
+test_pass_mysql_custom_delimiter_before_stray_semicolon:
+  pass_str: |
+    DELIMITER ;;
+    SELECT 1;;
+    DELIMITER ;
+    /*!50003 SET sql_mode = 1 */ ;
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      convention.terminator:
+        require_final_semicolon: true

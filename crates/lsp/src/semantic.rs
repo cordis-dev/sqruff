@@ -931,6 +931,7 @@ pub(crate) fn classify(kind: SyntaxKind) -> Option<Highlight> {
         | DefaultCollate
         | DefinerSegment
         | DeleteTargetTable
+        | DelimiterArgument
         | DelimiterStatement
         | DisableTrigger
         | DistributebyClause

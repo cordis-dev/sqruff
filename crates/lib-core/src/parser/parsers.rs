@@ -156,6 +156,11 @@ impl MatchableTrait for CodeParser {
     }
 }
 
+/// A client delimiter such as `$$`, `|` or `GO` must not be read as a name or an operator.
+fn is_reserved_terminator(segment: &ErasedSegment, kind: SyntaxKind) -> bool {
+    segment.is_type(SyntaxKind::StatementTerminator) && kind != SyntaxKind::StatementTerminator
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct StringParser {
     template: String,
@@ -209,7 +214,10 @@ impl MatchableTrait for StringParser {
     ) -> Result<MatchResult, SQLParseError> {
         let segment = &segments[idx as usize];
 
-        if segment.is_code() && self.template.eq_ignore_ascii_case(segment.raw()) {
+        if segment.is_code()
+            && self.template.eq_ignore_ascii_case(segment.raw())
+            && !is_reserved_terminator(segment, self.kind)
+        {
             return Ok(MatchResult {
                 span: Span {
                     start: idx,
@@ -362,6 +370,9 @@ impl MatchableTrait for RegexParser {
         _parse_context: &mut ParseContext,
     ) -> Result<MatchResult, SQLParseError> {
         let segment = &segments[idx as usize];
+        if is_reserved_terminator(segment, self.kind) {
+            return Ok(MatchResult::empty_at(idx));
+        }
         let segment_raw = if self.ignore_case {
             SmolStr::from_iter(segment.raw().chars().map(|ch| ch.to_ascii_uppercase()))
         } else {
@@ -449,7 +460,10 @@ impl MatchableTrait for MultiStringParser {
     ) -> Result<MatchResult, SQLParseError> {
         let segment = &segments[idx as usize];
 
-        if segment.is_code() && self.templates.contains(&segment.raw().to_ascii_uppercase()) {
+        if segment.is_code()
+            && self.templates.contains(&segment.raw().to_ascii_uppercase())
+            && !is_reserved_terminator(segment, self.kind)
+        {
             return Ok(MatchResult {
                 span: Span {
                     start: idx,

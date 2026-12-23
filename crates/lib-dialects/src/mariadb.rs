@@ -947,45 +947,11 @@ pub fn raw_dialect() -> Dialect {
     // https://mariadb.com/docs/server/reference/sql-statements/data-definition/create/create-function
     mariadb.replace_grammar(
         "CreateProcedureStatementSegment",
-        Sequence::new(vec![
-            Ref::keyword("CREATE").to_matchable(),
-            Ref::new("DefinerSegment").optional().to_matchable(),
-            Ref::new("OrReplaceGrammar").optional().to_matchable(),
-            Ref::keyword("PROCEDURE").to_matchable(),
-            Ref::new("IfNotExistsGrammar").optional().to_matchable(),
-            Ref::new("FunctionNameSegment").to_matchable(),
-            Ref::new("ProcedureParameterListGrammar")
-                .optional()
-                .to_matchable(),
-            Ref::new("CommentClauseSegment").optional().to_matchable(),
-            Ref::new("CharacteristicStatement")
-                .optional()
-                .to_matchable(),
-            Ref::new("FunctionDefinitionGrammar").to_matchable(),
-        ])
-        .to_matchable(),
+        mysql::create_procedure_grammar(true),
     );
     mariadb.replace_grammar(
         "CreateFunctionStatementSegment",
-        Sequence::new(vec![
-            Ref::keyword("CREATE").to_matchable(),
-            Ref::new("DefinerSegment").optional().to_matchable(),
-            Ref::new("OrReplaceGrammar").optional().to_matchable(),
-            Ref::keyword("FUNCTION").to_matchable(),
-            Ref::new("FunctionNameSegment").to_matchable(),
-            Ref::new("FunctionParameterListGrammar")
-                .optional()
-                .to_matchable(),
-            Sequence::new(vec![
-                Ref::keyword("RETURNS").to_matchable(),
-                Ref::new("DatatypeSegment").to_matchable(),
-            ])
-            .to_matchable(),
-            Ref::new("CommentClauseSegment").optional().to_matchable(),
-            Ref::new("CharacteristicStatement").to_matchable(),
-            Ref::new("FunctionDefinitionGrammar").to_matchable(),
-        ])
-        .to_matchable(),
+        mysql::create_function_grammar(true),
     );
 
     // MariaDB permits IF NOT EXISTS immediately after VIEW; MySQL does not.

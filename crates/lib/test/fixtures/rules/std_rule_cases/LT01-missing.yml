@@ -262,3 +262,32 @@ test_pass_tsql_table_alias_column_list_spacing_override:
       type:
         alias_column_list:
           spacing_before: any
+
+test_pass_mysql_delimiter_argument:
+  pass_str: |
+    DELIMITER $$
+    SELECT 1$$
+    DELIMITER ;
+    SELECT 2;
+  configs:
+    core:
+      dialect: mysql
+
+test_pass_mysql_word_delimiter:
+  pass_str: |
+    DELIMITER GO
+    SELECT a FROM t GO
+    SELECT f(a) GO
+  configs:
+    core:
+      dialect: mysql
+
+test_pass_mysql_delimiter_after_its_own_first_character:
+  pass_str: |
+    DELIMITER ;;
+    SELECT 1; ;;
+    DELIMITER $$
+    SELECT @a$ $$
+  configs:
+    core:
+      dialect: mysql

@@ -26,6 +26,7 @@ pub struct Dialect {
     library: HashMap<Cow<'static, str>, DialectElementType>,
     sets: HashMap<&'static str, HashSet<&'static str>>,
     pub bracket_collections: HashMap<&'static str, HashSet<BracketPair>>,
+    pub has_delimiter_command: bool,
     lexer: Option<Lexer>,
 }
 
@@ -447,7 +448,7 @@ impl Dialect {
             }
         }
 
-        self.lexer = Lexer::new(self.lexer_matchers()).into();
+        self.lexer = Some(Lexer::from(&*self));
     }
 
     pub fn lexer(&self) -> &Lexer {

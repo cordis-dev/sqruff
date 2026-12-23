@@ -37,6 +37,7 @@ pub fn dialect(config: Option<&Value>) -> Dialect {
 pub fn raw_dialect() -> Dialect {
     let mut mysql = ansi::raw_dialect();
     mysql.name = DialectKind::Mysql;
+    mysql.has_delimiter_command = true;
     mysql
         .sets_mut("bare_functions")
         .extend(["NOW", "LOCALTIME", "LOCALTIMESTAMP"]);
@@ -772,12 +773,17 @@ pub fn raw_dialect() -> Dialect {
         Ref::keyword("BINARY").to_matchable(),
     );
 
-    // DelimiterGrammar - semicolon or tilde.
+    // DelimiterGrammar - semicolon, tilde or the delimiter set with DELIMITER.
     mysql.replace_grammar(
         "DelimiterGrammar",
         one_of(vec![
             Ref::new("SemicolonSegment").to_matchable(),
             Ref::new("TildeSegment").to_matchable(),
+            TypedParser::new(
+                SyntaxKind::StatementTerminator,
+                SyntaxKind::StatementTerminator,
+            )
+            .to_matchable(),
         ])
         .to_matchable(),
     );
@@ -1838,7 +1844,12 @@ pub fn raw_dialect() -> Dialect {
     mysql.add([(
         "DelimiterStatement".into(),
         NodeMatcher::new(SyntaxKind::DelimiterStatement, |_| {
-            Ref::keyword("DELIMITER").to_matchable()
+            Sequence::new(vec![
+                Ref::keyword("DELIMITER").to_matchable(),
+                TypedParser::new(SyntaxKind::DelimiterArgument, SyntaxKind::DelimiterArgument)
+                    .to_matchable(),
+            ])
+            .to_matchable()
         })
         .to_matchable()
         .into(),
@@ -1859,51 +1870,44 @@ pub fn raw_dialect() -> Dialect {
         .into(),
     )]);
 
-    // CharacteristicStatement.
+    // CharacteristicStatement - any number of characteristics in any order, with repeats.
+    // https://dev.mysql.com/doc/refman/8.4/en/create-procedure.html
     mysql.add([(
         "CharacteristicStatement".into(),
         NodeMatcher::new(SyntaxKind::CharacteristicStatement, |_| {
-            Sequence::new(vec![
-                one_of(vec![
-                    Ref::keyword("DETERMINISTIC").to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("NOT").to_matchable(),
-                        Ref::keyword("DETERMINISTIC").to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
+            AnyNumberOf::new(vec![
+                Ref::new("CommentClauseSegment").to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("LANGUAGE").to_matchable(),
                     Ref::keyword("SQL").to_matchable(),
                 ])
-                .config(|this| this.optional())
                 .to_matchable(),
-                one_of(vec![
-                    Sequence::new(vec![
-                        Ref::keyword("CONTAINS").to_matchable(),
-                        Ref::keyword("SQL").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("NO").to_matchable(),
-                        Ref::keyword("SQL").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("READS").to_matchable(),
-                        Ref::keyword("SQL").to_matchable(),
-                        Ref::keyword("DATA").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("MODIFIES").to_matchable(),
-                        Ref::keyword("SQL").to_matchable(),
-                        Ref::keyword("DATA").to_matchable(),
-                    ])
-                    .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("NOT").optional().to_matchable(),
+                    Ref::keyword("DETERMINISTIC").to_matchable(),
                 ])
-                .config(|this| this.optional())
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("CONTAINS").to_matchable(),
+                    Ref::keyword("SQL").to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("NO").to_matchable(),
+                    Ref::keyword("SQL").to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("READS").to_matchable(),
+                    Ref::keyword("SQL").to_matchable(),
+                    Ref::keyword("DATA").to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("MODIFIES").to_matchable(),
+                    Ref::keyword("SQL").to_matchable(),
+                    Ref::keyword("DATA").to_matchable(),
+                ])
                 .to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("SQL").to_matchable(),
@@ -1914,20 +1918,58 @@ pub fn raw_dialect() -> Dialect {
                     ])
                     .to_matchable(),
                 ])
-                .config(|this| this.optional())
                 .to_matchable(),
             ])
+            .config(|this| this.min_times = 1)
             .to_matchable()
         })
         .to_matchable()
         .into(),
     )]);
 
+    // RoutineDatatypeGrammar - a parameter or return type with its character set and collation.
+    mysql.add([(
+        "RoutineDatatypeGrammar".into(),
+        Sequence::new(vec![
+            Ref::new("DatatypeSegment").to_matchable(),
+            Sequence::new(vec![
+                charset_grammar(),
+                one_of(vec![
+                    Ref::new("CharacterSetSegment").to_matchable(),
+                    Ref::keyword("BINARY").to_matchable(),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+            Ref::new("CollateGrammar").optional().to_matchable(),
+        ])
+        .to_matchable()
+        .into(),
+    )]);
+    mysql.replace_grammar(
+        "FunctionParameterGrammar",
+        one_of(vec![
+            Sequence::new(vec![
+                Ref::new("ParameterNameSegment").to_matchable(),
+                Ref::new("RoutineDatatypeGrammar").to_matchable(),
+            ])
+            .to_matchable(),
+            Ref::new("RoutineDatatypeGrammar").to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
     // FunctionDefinitionGrammar (body of CREATE FUNCTION/PROCEDURE).
     mysql.add([(
         "FunctionDefinitionGrammar".into(),
         NodeMatcher::new(SyntaxKind::FunctionDefinition, |_| {
-            Ref::new("TransactionStatementSegment").to_matchable()
+            one_of(vec![
+                Ref::new("TransactionStatementSegment").to_matchable(),
+                Ref::new("ReturnStatementSegment").to_matchable(),
+            ])
+            .to_matchable()
         })
         .to_matchable()
         .into(),
@@ -1937,22 +1979,7 @@ pub fn raw_dialect() -> Dialect {
     mysql.add([(
         "CreateProcedureStatementSegment".into(),
         NodeMatcher::new(SyntaxKind::CreateProcedureStatement, |_| {
-            Sequence::new(vec![
-                Ref::keyword("CREATE").to_matchable(),
-                Ref::new("DefinerSegment").optional().to_matchable(),
-                Ref::keyword("PROCEDURE").to_matchable(),
-                Ref::new("IfNotExistsGrammar").optional().to_matchable(),
-                Ref::new("FunctionNameSegment").to_matchable(),
-                Ref::new("ProcedureParameterListGrammar")
-                    .optional()
-                    .to_matchable(),
-                Ref::new("CommentClauseSegment").optional().to_matchable(),
-                Ref::new("CharacteristicStatement")
-                    .optional()
-                    .to_matchable(),
-                Ref::new("FunctionDefinitionGrammar").to_matchable(),
-            ])
-            .to_matchable()
+            create_procedure_grammar(false)
         })
         .to_matchable()
         .into(),
@@ -1961,24 +1988,7 @@ pub fn raw_dialect() -> Dialect {
     // CreateFunctionStatementSegment.
     mysql.replace_grammar(
         "CreateFunctionStatementSegment",
-        Sequence::new(vec![
-            Ref::keyword("CREATE").to_matchable(),
-            Ref::new("DefinerSegment").optional().to_matchable(),
-            Ref::keyword("FUNCTION").to_matchable(),
-            Ref::new("FunctionNameSegment").to_matchable(),
-            Ref::new("FunctionParameterListGrammar")
-                .optional()
-                .to_matchable(),
-            Sequence::new(vec![
-                Ref::keyword("RETURNS").to_matchable(),
-                Ref::new("DatatypeSegment").to_matchable(),
-            ])
-            .to_matchable(),
-            Ref::new("CommentClauseSegment").optional().to_matchable(),
-            Ref::new("CharacteristicStatement").to_matchable(),
-            Ref::new("FunctionDefinitionGrammar").to_matchable(),
-        ])
-        .to_matchable(),
+        create_function_grammar(false),
     );
 
     // ProcedureParameterListGrammar.
@@ -4651,11 +4661,32 @@ pub fn raw_dialect() -> Dialect {
     // StatementSegment - override to add MySQL-specific statements
     // ============================================================
 
+    let statement_separators = || {
+        AnyNumberOf::new(vec![
+            Ref::new("DelimiterGrammar").to_matchable(),
+            Ref::new("DelimiterStatement").to_matchable(),
+        ])
+    };
+    mysql.replace_grammar(
+        "FileSegment",
+        Sequence::new(vec![
+            statement_separators().to_matchable(),
+            Delimited::new(vec![Ref::new("StatementSegment").to_matchable()])
+                .config(|this| {
+                    this.optional();
+                    this.allow_trailing();
+                    this.delimiter(statement_separators().config(|this| this.min_times(1)));
+                })
+                .to_matchable(),
+            statement_separators().to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
     mysql.replace_grammar(
         "StatementSegment",
         ansi::statement_segment().copy(
             Some(vec![
-                Ref::new("DelimiterStatement").to_matchable(),
                 Ref::new("CreateProcedureStatementSegment").to_matchable(),
                 Ref::new("DeclareStatement").to_matchable(),
                 Ref::new("SetTransactionStatementSegment").to_matchable(),
@@ -5668,6 +5699,60 @@ pub(crate) fn create_table_grammar(column_block: Matchable) -> Matchable {
         create_table_options(),
     ])
     .to_matchable()
+}
+
+/// Build the `CREATE [OR REPLACE] PROCEDURE` grammar. MariaDB permits the optional
+/// `OR REPLACE`; MySQL does not.
+pub(crate) fn create_procedure_grammar(allow_or_replace: bool) -> Matchable {
+    let mut items = create_routine_prefix(allow_or_replace);
+    items.extend([
+        Ref::keyword("PROCEDURE").to_matchable(),
+        Ref::new("IfNotExistsGrammar").optional().to_matchable(),
+        Ref::new("FunctionNameSegment").to_matchable(),
+        Ref::new("ProcedureParameterListGrammar")
+            .optional()
+            .to_matchable(),
+        Ref::new("CharacteristicStatement")
+            .optional()
+            .to_matchable(),
+        Ref::new("FunctionDefinitionGrammar").to_matchable(),
+    ]);
+    Sequence::new(items).to_matchable()
+}
+
+/// Build the `CREATE [OR REPLACE] FUNCTION` grammar. MariaDB permits the optional
+/// `OR REPLACE`; MySQL does not.
+pub(crate) fn create_function_grammar(allow_or_replace: bool) -> Matchable {
+    let mut items = create_routine_prefix(allow_or_replace);
+    items.extend([
+        Ref::keyword("FUNCTION").to_matchable(),
+        Ref::new("IfNotExistsGrammar").optional().to_matchable(),
+        Ref::new("FunctionNameSegment").to_matchable(),
+        Ref::new("FunctionParameterListGrammar")
+            .optional()
+            .to_matchable(),
+        Sequence::new(vec![
+            Ref::keyword("RETURNS").to_matchable(),
+            Ref::new("RoutineDatatypeGrammar").to_matchable(),
+        ])
+        .to_matchable(),
+        Ref::new("CharacteristicStatement")
+            .optional()
+            .to_matchable(),
+        Ref::new("FunctionDefinitionGrammar").to_matchable(),
+    ]);
+    Sequence::new(items).to_matchable()
+}
+
+fn create_routine_prefix(allow_or_replace: bool) -> Vec<Matchable> {
+    let mut items = vec![
+        Ref::keyword("CREATE").to_matchable(),
+        Ref::new("DefinerSegment").optional().to_matchable(),
+    ];
+    if allow_or_replace {
+        items.push(Ref::new("OrReplaceGrammar").optional().to_matchable());
+    }
+    items
 }
 
 /// Build the `CREATE [OR REPLACE] USER` grammar. MariaDB permits the optional
