@@ -1,0 +1,97 @@
+file:
+- statement:
+  - transaction_statement:
+    - keyword: BEGIN
+- statement_terminator: ;
+- statement:
+  - drop_table_statement:
+    - keyword: DROP
+    - keyword: TABLE
+    - keyword: IF
+    - keyword: EXISTS
+    - table_reference:
+      - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - update_statement:
+    - keyword: UPDATE
+    - table_reference:
+      - naked_identifier: b
+    - set_clause_list:
+      - keyword: SET
+      - set_clause:
+        - column_reference:
+          - naked_identifier: c
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: COMMIT
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: BEGIN
+    - keyword: WORK
+- statement_terminator: ;
+- statement:
+  - insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+      - naked_identifier: a
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+        - naked_identifier: b
+      - end_bracket: )
+    - values_clause:
+      - keyword: VALUES
+      - bracketed:
+        - start_bracket: (
+        - numeric_literal: '1'
+        - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: ROLLBACK
+- statement_terminator: ;
+- delimiter_statement:
+  - keyword: DELIMITER
+  - delimiter_argument: $$
+- statement:
+  - transaction_statement:
+    - keyword: BEGIN
+- statement_terminator: $$
+- statement:
+  - create_procedure_statement:
+    - keyword: CREATE
+    - keyword: PROCEDURE
+    - function_name:
+      - function_name_identifier: p1
+    - procedure_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - end_bracket: )
+    - function_definition:
+      - transaction_statement:
+        - keyword: BEGIN
+        - statement:
+          - select_statement:
+            - select_clause:
+              - keyword: SELECT
+              - select_clause_element:
+                - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: END
+- statement_terminator: $$
+- statement:
+  - transaction_statement:
+    - keyword: COMMIT
+- statement_terminator: $$
+- delimiter_statement:
+  - keyword: DELIMITER
+  - delimiter_argument: ;

@@ -2025,7 +2025,7 @@ pub fn raw_dialect() -> Dialect {
                 Sequence::new(vec![
                     Ref::keyword("BEGIN").to_matchable(),
                     Ref::keyword("WORK").optional().to_matchable(),
-                    Ref::new("StatementSegment").to_matchable(),
+                    Ref::new("StatementSegment").optional().to_matchable(),
                 ])
                 .to_matchable(),
             ])
