@@ -593,7 +593,8 @@ impl RuleAL05 {
 
         match self.alias_case_check {
             AliasCaseCheck::Dialect => {
-                if is_naked {
+                // SQLite ignores case in quoted names too.
+                if is_naked || dialect == DialectKind::Sqlite {
                     normalized = match dialect {
                         DialectKind::Postgres | DialectKind::Redshift => normalized.to_lowercase(),
                         _ => normalized.to_uppercase(),

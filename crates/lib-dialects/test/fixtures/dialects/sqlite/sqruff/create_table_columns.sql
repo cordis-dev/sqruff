@@ -1,0 +1,40 @@
+CREATE TABLE a (
+    row INTEGER NOT NULL,
+    temporary BOOLEAN DEFAULT FALSE,
+    query TEXT,
+    generated INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE b (
+    id PRIMARY KEY,
+    state DEFAULT 4,
+    note,
+    name COLLATE NOCASE UNIQUE,
+    parent REFERENCES a (row),
+    total AS (state + 1),
+    price INT GENERATED ALWAYS AS (state * 2) STORED
+);
+
+CREATE TABLE c (
+    bids TEXT NULLABLE,
+    size LONG INTEGER UNSIGNED NOT NULL,
+    title LONG VARCHAR(10) DEFAULT 'x'
+);
+
+CREATE TABLE d (
+    id INTEGER,
+    login TEXT,
+    PRIMARY KEY (id AUTOINCREMENT),
+    UNIQUE (login COLLATE NOCASE, id DESC) ON CONFLICT IGNORE
+);
+
+CREATE TABLE [api key] (
+    [id] INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    [user] INTEGER,
+    CONSTRAINT fk FOREIGN KEY ([user]) REFERENCES [users] ([id]) ON DELETE CASCADE
+);
+
+INSERT INTO a (row, temporary) VALUES (1, 0);
+SELECT a.row, last, first FROM a WHERE temporary = 1 ORDER BY row DESC;
+CREATE TEMPORARY TABLE t (x INT);
+CREATE TEMP VIEW v AS SELECT row FROM a;

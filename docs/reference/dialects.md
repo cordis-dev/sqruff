@@ -1670,7 +1670,7 @@ Apache Doris SQL dialect, based on MySQL.
 ```
 
 <details>
-<summary>Segment types (275)</summary>
+<summary>Segment types (277)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -1834,6 +1834,7 @@ Apache Doris SQL dialect, based on MySQL.
 <li><code>list_partition_definition</code></li>
 <li><code>load_data_statement</code></li>
 <li><code>local_alias</code></li>
+<li><code>lock_table_statement</code></li>
 <li><code>loop_statement</code></li>
 <li><code>map_type</code></li>
 <li><code>merge_delete_clause</code></li>
@@ -1927,6 +1928,7 @@ Apache Doris SQL dialect, based on MySQL.
 <li><code>typed_array_literal</code></li>
 <li><code>typed_struct_literal</code></li>
 <li><code>unlexable</code></li>
+<li><code>unlock_table_statement</code></li>
 <li><code>unparsable</code></li>
 <li><code>update_statement</code></li>
 <li><code>upsert_clause_list</code></li>
@@ -3736,7 +3738,7 @@ MariaDB SQL dialect, a community-developed fork of MySQL.
 ```
 
 <details>
-<summary>Segment types (276)</summary>
+<summary>Segment types (278)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -3898,6 +3900,7 @@ MariaDB SQL dialect, a community-developed fork of MySQL.
 <li><code>load_data_statement</code></li>
 <li><code>local_alias</code></li>
 <li><code>lock_option</code></li>
+<li><code>lock_table_statement</code></li>
 <li><code>loop_statement</code></li>
 <li><code>map_type</code></li>
 <li><code>merge_delete_clause</code></li>
@@ -3992,6 +3995,7 @@ MariaDB SQL dialect, a community-developed fork of MySQL.
 <li><code>typed_array_literal</code></li>
 <li><code>typed_struct_literal</code></li>
 <li><code>unlexable</code></li>
+<li><code>unlock_table_statement</code></li>
 <li><code>unparsable</code></li>
 <li><code>update_statement</code></li>
 <li><code>upsert_clause_list</code></li>
@@ -4341,7 +4345,7 @@ MySQL SQL dialect for the popular open-source database.
 ```
 
 <details>
-<summary>Segment types (268)</summary>
+<summary>Segment types (270)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -4501,6 +4505,7 @@ MySQL SQL dialect for the popular open-source database.
 <li><code>limit_clause</code></li>
 <li><code>load_data_statement</code></li>
 <li><code>local_alias</code></li>
+<li><code>lock_table_statement</code></li>
 <li><code>loop_statement</code></li>
 <li><code>map_type</code></li>
 <li><code>merge_delete_clause</code></li>
@@ -4591,6 +4596,7 @@ MySQL SQL dialect for the popular open-source database.
 <li><code>typed_array_literal</code></li>
 <li><code>typed_struct_literal</code></li>
 <li><code>unlexable</code></li>
+<li><code>unlock_table_statement</code></li>
 <li><code>unparsable</code></li>
 <li><code>update_statement</code></li>
 <li><code>upsert_clause_list</code></li>
@@ -6668,7 +6674,7 @@ StarRocks SQL dialect for real-time analytical workloads.
 ```
 
 <details>
-<summary>Segment types (284)</summary>
+<summary>Segment types (286)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -6837,6 +6843,7 @@ StarRocks SQL dialect for real-time analytical workloads.
 <li><code>load_label_property</code></li>
 <li><code>load_label_statement</code></li>
 <li><code>local_alias</code></li>
+<li><code>lock_table_statement</code></li>
 <li><code>loop_statement</code></li>
 <li><code>map_type</code></li>
 <li><code>merge_delete_clause</code></li>
@@ -6934,6 +6941,7 @@ StarRocks SQL dialect for real-time analytical workloads.
 <li><code>typed_array_literal</code></li>
 <li><code>typed_struct_literal</code></li>
 <li><code>unlexable</code></li>
+<li><code>unlock_table_statement</code></li>
 <li><code>unparsable</code></li>
 <li><code>update_statement</code></li>
 <li><code>upsert_clause_list</code></li>

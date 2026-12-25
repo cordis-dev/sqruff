@@ -482,6 +482,7 @@ pub(crate) fn classify(kind: SyntaxKind) -> Option<Highlight> {
         | AlterTypeStatement
         | CreateTypeStatement
         | LockTableStatement
+        | UnlockTableStatement
         | LockingClause
         | CopyStatement
         | DiscardStatement

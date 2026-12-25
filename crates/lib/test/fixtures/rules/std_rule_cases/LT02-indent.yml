@@ -3133,3 +3133,12 @@ test_fail_snowflake_exception_block_nested:
   configs:
     core:
       dialect: snowflake
+
+test_pass_mysql_lock_tables_list:
+  pass_str: |
+    LOCK TABLES
+        a READ,
+        b WRITE;
+  configs:
+    core:
+      dialect: mysql

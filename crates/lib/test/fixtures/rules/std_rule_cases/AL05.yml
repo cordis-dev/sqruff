@@ -658,3 +658,15 @@ test_pass_tsql_nodes_method_requires_alias_unreferenced:
   configs:
     core:
       dialect: tsql
+
+test_pass_sqlite_bracketed_reference_to_naked_alias:
+  pass_str: SELECT [u].id FROM users AS u;
+  configs:
+    core:
+      dialect: sqlite
+
+test_pass_sqlite_naked_reference_to_quoted_alias:
+  pass_str: SELECT u.id FROM users AS "U";
+  configs:
+    core:
+      dialect: sqlite

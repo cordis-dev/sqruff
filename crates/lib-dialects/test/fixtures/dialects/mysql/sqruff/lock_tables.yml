@@ -1,0 +1,70 @@
+file:
+- statement:
+  - lock_table_statement:
+    - keyword: LOCK
+    - keyword: TABLES
+    - table_reference:
+      - quoted_identifier: '`loottable`'
+    - keyword: WRITE
+- statement_terminator: ;
+- statement_terminator: ;
+- statement:
+  - insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+      - quoted_identifier: '`loottable`'
+    - values_clause:
+      - keyword: VALUES
+      - bracketed:
+        - start_bracket: (
+        - numeric_literal: '1'
+        - comma: ','
+        - quoted_literal: '''a'''
+        - end_bracket: )
+- statement_terminator: ;
+- statement_terminator: ;
+- statement:
+  - unlock_table_statement:
+    - keyword: UNLOCK
+    - keyword: TABLES
+- statement_terminator: ;
+- statement:
+  - lock_table_statement:
+    - keyword: LOCK
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: a
+    - keyword: READ
+- statement_terminator: ;
+- statement:
+  - lock_table_statement:
+    - keyword: LOCK
+    - keyword: TABLES
+    - table_reference:
+      - naked_identifier: a
+    - keyword: READ
+    - keyword: LOCAL
+    - comma: ','
+    - table_reference:
+      - naked_identifier: db
+      - dot: .
+      - naked_identifier: b
+    - alias_expression:
+      - alias_operator:
+        - keyword: AS
+      - naked_identifier: x
+    - keyword: LOW_PRIORITY
+    - keyword: WRITE
+    - comma: ','
+    - table_reference:
+      - naked_identifier: c
+    - alias_expression:
+      - naked_identifier: y
+    - keyword: WRITE
+- statement_terminator: ;
+- statement:
+  - unlock_table_statement:
+    - keyword: UNLOCK
+    - keyword: TABLE
+- statement_terminator: ;

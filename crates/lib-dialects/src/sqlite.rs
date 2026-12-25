@@ -1,3 +1,4 @@
+use itertools::Itertools;
 use sqruff_lib_core::dialects::Dialect;
 use sqruff_lib_core::dialects::init::DialectKind;
 use sqruff_lib_core::dialects::syntax::SyntaxKind;
@@ -7,9 +8,10 @@ use sqruff_lib_core::parser::grammar::delimited::Delimited;
 use sqruff_lib_core::parser::grammar::sequence::{Bracketed, Sequence};
 use sqruff_lib_core::parser::grammar::{Anything, Nothing, Ref};
 use sqruff_lib_core::parser::lexer::{Cursor, Matcher, Pattern};
-use sqruff_lib_core::parser::matchable::MatchableTrait;
+use sqruff_lib_core::parser::matchable::{Matchable, MatchableTrait};
 use sqruff_lib_core::parser::node_matcher::NodeMatcher;
-use sqruff_lib_core::parser::parsers::{StringParser, TypedParser};
+use sqruff_lib_core::parser::parsers::{CaseFold, RegexParser, StringParser, TypedParser};
+use sqruff_lib_core::parser::segments::generator::SegmentGenerator;
 use sqruff_lib_core::parser::segments::meta::MetaSegment;
 use sqruff_lib_core::parser::types::ParseMode;
 
@@ -71,10 +73,20 @@ pub fn raw_dialect() -> Dialect {
     sqlite_dialect.insert_lexer_matchers(
         vec![Matcher::regex(
             "hexadecimal_literal",
-            r"0x[\da-fA-F]+",
+            r"0[xX][\da-fA-F]+",
             SyntaxKind::NumericLiteral,
         )],
         "numeric_literal",
+    );
+
+    // SQLite accepts [name] as a quoted identifier, as T-SQL does.
+    sqlite_dialect.insert_lexer_matchers(
+        vec![Matcher::regex(
+            "square_bracket_identifier",
+            r"\[[^\]]*\]",
+            SyntaxKind::DoubleQuote,
+        )],
+        "start_square_bracket",
     );
 
     // SQLite bind parameters: @name, :name, ?NNN and $name. These must be
@@ -120,7 +132,7 @@ pub fn raw_dialect() -> Dialect {
         .sets_mut("unreserved_keywords")
         .extend(UNRESERVED_KEYWORDS);
 
-    // SQLite accepts both double-quoted and backtick-quoted identifiers.
+    // SQLite accepts "name", [name] (lexed as a double quote) and `name` as identifiers.
     sqlite_dialect.replace_grammar(
         "QuotedIdentifierSegment",
         one_of(vec![
@@ -129,6 +141,20 @@ pub fn raw_dialect() -> Dialect {
         ])
         .to_matchable(),
     );
+
+    // Unlike in ANSI, an unquoted name can't start with a digit.
+    sqlite_dialect.add([(
+        "NakedIdentifierSegment".into(),
+        SegmentGenerator::new(|dialect| {
+            let pattern = dialect.sets("reserved_keywords").iter().join("|");
+
+            RegexParser::new("[A-Z_][A-Z0-9_]*", SyntaxKind::NakedIdentifier)
+                .anti_template(&format!("^({pattern})$"))
+                .casefold(CaseFold::Upper)
+                .to_matchable()
+        })
+        .into(),
+    )]);
 
     // SQLite supports CTEs with DML statements (INSERT, UPDATE, DELETE)
     // since version 3.8.3. We add these to NonWithSelectableGrammar so
@@ -898,6 +924,74 @@ pub fn raw_dialect() -> Dialect {
         ])
         .to_matchable(),
     );
+    // A type name can't be a reserved keyword. Otherwise a constraint that fails to parse
+    // would become part of the column's type.
+    sqlite_dialect.add([(
+        "DatatypeIdentifierSegment".into(),
+        SegmentGenerator::new(|dialect| {
+            let pattern = dialect.sets("reserved_keywords").iter().join("|");
+
+            one_of(vec![
+                RegexParser::new("[A-Z_][A-Z0-9_]*", SyntaxKind::DataTypeIdentifier)
+                    .anti_template(&format!("^({pattern})$"))
+                    .to_matchable(),
+                Ref::new("SingleIdentifierGrammar")
+                    .exclude(Ref::new("NakedIdentifierSegment"))
+                    .to_matchable(),
+            ])
+            .to_matchable()
+        })
+        .into(),
+    )]);
+
+    // SQLite ignores most type names, so a type can have extra words: `TEXT NULLABLE`.
+    // They can't come after the arguments: `VARCHAR(10) NULLABLE` is an error.
+    sqlite_dialect.add([(
+        "ColumnDatatypeSegment".into(),
+        NodeMatcher::new(SyntaxKind::DataType, |sqlite_dialect| {
+            one_of(vec![
+                sqlite_dialect
+                    .grammar("DatatypeSegment")
+                    .match_grammar(sqlite_dialect)
+                    .unwrap(),
+                Sequence::new(vec![
+                    AnyNumberOf::new(vec![
+                        Ref::new("DatatypeIdentifierSegment")
+                            .exclude(Ref::new("ColumnConstraintSegment"))
+                            .to_matchable(),
+                    ])
+                    .config(|config| config.min_times(1))
+                    .to_matchable(),
+                    Ref::new("BracketedArguments").optional().to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+        })
+        .to_matchable()
+        .into(),
+    )]);
+
+    sqlite_dialect.replace_grammar(
+        "ColumnDefinitionSegment",
+        Sequence::new(vec![
+            Ref::new("SingleIdentifierGrammar").to_matchable(),
+            Sequence::new(vec![
+                Ref::new("ColumnDatatypeSegment")
+                    .exclude(Ref::new("ColumnConstraintSegment"))
+                    .to_matchable(),
+                Bracketed::new(vec![Anything::new().to_matchable()])
+                    .config(|config| config.optional())
+                    .to_matchable(),
+            ])
+            .config(|config| config.optional())
+            .to_matchable(),
+            AnyNumberOf::new(vec![Ref::new("ColumnConstraintSegment").to_matchable()])
+                .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
     sqlite_dialect.add([(
         "TableEndClauseSegment".into(),
         NodeMatcher::new(SyntaxKind::TableEndClauseSegment, |_| {
@@ -1258,14 +1352,23 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .to_matchable(),
                 Sequence::new(vec![
-                    Ref::keyword("UNIQUE").to_matchable(),
-                    Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
-                    Ref::new("ConflictClauseSegment").optional().to_matchable(),
-                ])
-                .to_matchable(),
-                Sequence::new(vec![
-                    Ref::new("PrimaryKeyGrammar").to_matchable(),
-                    Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
+                    one_of(vec![
+                        Sequence::new(vec![
+                            Ref::keyword("UNIQUE").to_matchable(),
+                            Bracketed::new(vec![indexed_columns_grammar()]).to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
+                            Ref::new("PrimaryKeyGrammar").to_matchable(),
+                            Bracketed::new(vec![
+                                indexed_columns_grammar(),
+                                Ref::keyword("AUTOINCREMENT").optional().to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
                     Ref::new("ConflictClauseSegment").optional().to_matchable(),
                 ])
                 .to_matchable(),
@@ -1838,6 +1941,29 @@ pub fn raw_dialect() -> Dialect {
     )]);
 
     sqlite_dialect
+}
+
+/// The columns of a `PRIMARY KEY` or `UNIQUE` table constraint.
+fn indexed_columns_grammar() -> Matchable {
+    Delimited::new(vec![
+        Sequence::new(vec![
+            Ref::new("ColumnReferenceSegment").to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("COLLATE").to_matchable(),
+                Ref::new("CollationReferenceSegment").to_matchable(),
+            ])
+            .config(|config| config.optional())
+            .to_matchable(),
+            one_of(vec![
+                Ref::keyword("ASC").to_matchable(),
+                Ref::keyword("DESC").to_matchable(),
+            ])
+            .config(|config| config.optional())
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    ])
+    .to_matchable()
 }
 
 fn sqlite_block_comment(cursor: &mut Cursor) -> bool {

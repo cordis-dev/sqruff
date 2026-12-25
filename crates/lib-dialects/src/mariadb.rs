@@ -1115,6 +1115,12 @@ pub fn raw_dialect() -> Dialect {
         .to_matchable(),
     );
 
+    // https://mariadb.com/docs/server/reference/sql-statements/transactions/lock-tables
+    mariadb.replace_grammar(
+        "LockTablesStatementSegment",
+        mysql::lock_tables_statement_grammar(true),
+    );
+
     // MariaDB alone accepts IF [NOT] EXISTS on ALTER TABLE index and
     // constraint actions. Keep CREATE TABLE's shared constraint unchanged.
     // https://mariadb.com/docs/server/reference/sql-statements/data-definition/alter/alter-table

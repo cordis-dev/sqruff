@@ -415,6 +415,49 @@ fn bigquery_cast_as_float_is_unparsable() {
 }
 
 #[test]
+fn mysql_rejects_mariadb_lock_tables_options() {
+    let dialect = kind_to_dialect(&DialectKind::Mysql, None).unwrap();
+    let tables = Tables::default();
+    let lexer = Lexer::from(&dialect);
+    let parser = Parser::from(&dialect);
+
+    for sql in [
+        "LOCK TABLES a WRITE CONCURRENT",
+        "LOCK TABLES a READ WAIT 5",
+        "LOCK TABLES a WRITE NOWAIT",
+    ] {
+        let (tokens, lex_errors) = lexer.lex(&tables, sql);
+        assert!(lex_errors.is_empty(), "{sql}");
+        let tree = parser.parse(&tables, &tokens).unwrap().unwrap();
+        assert!(!check_no_unparsable_segments(&tree).is_empty(), "{sql}");
+    }
+}
+
+#[test]
+fn sqlite_invalid_column_definitions_are_unparsable() {
+    let dialect = kind_to_dialect(&DialectKind::Sqlite, None).unwrap();
+    let tables = Tables::default();
+    let lexer = Lexer::from(&dialect);
+    let parser = Parser::from(&dialect);
+
+    for sql in [
+        "CREATE TABLE a (x INT CHECK (x >))",
+        "CREATE TABLE a (x CHECK (x >))",
+        "CREATE TABLE a (x INT DEFAULT)",
+        "CREATE TABLE a (x INT PRIMARY)",
+        "CREATE TABLE a (x INT FOREIGN KEY (x) REFERENCES b (y))",
+        "CREATE TABLE a (x INT, KEY (x))",
+        "CREATE TABLE a (x VARCHAR(10) NULLABLE)",
+        "CREATE TABLE a (x INT, y INT, PRIMARY KEY (x AUTOINCREMENT, y))",
+    ] {
+        let (tokens, lex_errors) = lexer.lex(&tables, sql);
+        assert!(lex_errors.is_empty(), "{sql}");
+        let tree = parser.parse(&tables, &tokens).unwrap().unwrap();
+        assert!(!check_no_unparsable_segments(&tree).is_empty(), "{sql}");
+    }
+}
+
+#[test]
 fn bigquery_semi_structured_wildcard_is_terminal() {
     let dialect = kind_to_dialect(&DialectKind::Bigquery, None).unwrap();
     let tables = Tables::default();

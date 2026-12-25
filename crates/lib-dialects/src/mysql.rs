@@ -3548,6 +3548,30 @@ pub fn raw_dialect() -> Dialect {
         .into(),
     )]);
 
+    // LockTablesStatementSegment.
+    mysql.add([
+        (
+            "LockTablesStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::LockTableStatement, |_| {
+                lock_tables_statement_grammar(false)
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "UnlockTablesStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::UnlockTableStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("UNLOCK").to_matchable(),
+                    table_or_tables_keyword(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+    ]);
+
     // UpdateStatementSegment.
     mysql.replace_grammar("UpdateStatementSegment", update_statement_grammar(false));
 
@@ -4723,6 +4747,8 @@ pub fn raw_dialect() -> Dialect {
                 Ref::new("InsertRowAliasSegment").to_matchable(),
                 Ref::new("FlushStatementSegment").to_matchable(),
                 Ref::new("KillStatementSegment").to_matchable(),
+                Ref::new("LockTablesStatementSegment").to_matchable(),
+                Ref::new("UnlockTablesStatementSegment").to_matchable(),
                 Ref::new("LoadDataSegment").to_matchable(),
                 Ref::new("ReplaceSegment").to_matchable(),
                 Ref::new("AlterDatabaseStatementSegment").to_matchable(),
@@ -4743,6 +4769,60 @@ pub fn raw_dialect() -> Dialect {
     );
 
     mysql
+}
+
+fn table_or_tables_keyword() -> Matchable {
+    one_of(vec![
+        Ref::keyword("TABLE").to_matchable(),
+        Ref::keyword("TABLES").to_matchable(),
+    ])
+    .to_matchable()
+}
+
+/// `allow_wait_and_concurrent` adds MariaDB's `WRITE CONCURRENT` and `WAIT n | NOWAIT`.
+pub(crate) fn lock_tables_statement_grammar(allow_wait_and_concurrent: bool) -> Matchable {
+    let mut lock_types = vec![
+        Sequence::new(vec![
+            Ref::keyword("READ").to_matchable(),
+            Ref::keyword("LOCAL").optional().to_matchable(),
+        ])
+        .to_matchable(),
+        Sequence::new(vec![
+            Ref::keyword("LOW_PRIORITY").optional().to_matchable(),
+            Ref::keyword("WRITE").to_matchable(),
+        ])
+        .to_matchable(),
+    ];
+    if allow_wait_and_concurrent {
+        lock_types.push(
+            Sequence::new(vec![
+                Ref::keyword("WRITE").to_matchable(),
+                Ref::keyword("CONCURRENT").to_matchable(),
+            ])
+            .to_matchable(),
+        );
+    }
+
+    let mut elements = vec![
+        Ref::keyword("LOCK").to_matchable(),
+        table_or_tables_keyword(),
+        MetaSegment::indent().to_matchable(),
+        Delimited::new(vec![
+            Sequence::new(vec![
+                Ref::new("TableReferenceSegment").to_matchable(),
+                Ref::new("AliasExpressionSegment").optional().to_matchable(),
+                one_of(lock_types).to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+        MetaSegment::dedent().to_matchable(),
+    ];
+    if allow_wait_and_concurrent {
+        elements.push(Ref::new("WaitOptionSegment").optional().to_matchable());
+    }
+
+    Sequence::new(elements).to_matchable()
 }
 
 /// A single MySQL/MariaDB table option, e.g. `ENGINE = InnoDB` or

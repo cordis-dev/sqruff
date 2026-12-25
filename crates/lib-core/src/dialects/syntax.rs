@@ -1349,6 +1349,7 @@ pub enum SyntaxKind {
     Unlexable,
     UnlistenStatement,
     UnloadStatement,
+    UnlockTableStatement,
     UnorderedSelectStatementSegment,
     UnpackingOperator,
     Unparsable,
