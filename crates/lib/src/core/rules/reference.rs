@@ -3,77 +3,29 @@ use smol_str::SmolStr;
 pub fn object_ref_matches_table(
     possible_references: &[Vec<SmolStr>],
     targets: &[Vec<SmolStr>],
+    ignore_case: bool,
 ) -> bool {
-    // Simple case: If there are no references, assume okay.
-    if possible_references.is_empty() {
-        return true;
-    }
-
-    // Helper function to strip quotes from identifiers
-    let strip_quotes = |s: &str| s.trim_matches('"').to_string();
-
-    // Simple case: Reference exactly matches a target.
-    for pr in possible_references {
-        for t in targets {
-            if pr.len() == t.len()
-                && pr
-                    .iter()
-                    .zip(t.iter())
-                    .all(|(p, t)| strip_quotes(p.as_str()) == strip_quotes(t.as_str()))
-            {
-                return true;
-            }
+    // Helper function to compare identifiers without their quotes
+    let same_name = |a: &SmolStr, b: &SmolStr| {
+        let (a, b) = (a.trim_matches('"'), b.trim_matches('"'));
+        if ignore_case {
+            a.eq_ignore_ascii_case(b)
+        } else {
+            a == b
         }
-    }
+    };
 
-    // Handle schema-qualified table references with aliases
-    for pr in possible_references {
-        for t in targets {
-            // If the reference is just the alias (e.g. "user_profiles")
-            if pr.len() == 1
-                && t.len() == 1
-                && strip_quotes(pr[0].as_str()) == strip_quotes(t[0].as_str())
-            {
-                return true;
-            }
-            // If the reference includes schema (e.g. ["public", "user_profiles"])
-            if pr.len() == 2
-                && t.len() == 1
-                && strip_quotes(pr[1].as_str()) == strip_quotes(t[0].as_str())
-            {
-                return true;
-            }
-        }
-    }
-
-    // Tricky case: If one is shorter than the other, check for a suffix match.
-    for pr in possible_references {
-        for t in targets {
-            match pr.len().cmp(&t.len()) {
-                std::cmp::Ordering::Less => {
-                    let suffix_match = pr
-                        .iter()
-                        .zip(t[t.len() - pr.len()..].iter())
-                        .all(|(p, t)| strip_quotes(p.as_str()) == strip_quotes(t.as_str()));
-                    if suffix_match {
-                        return true;
-                    }
-                }
-                std::cmp::Ordering::Greater => {
-                    let suffix_match = t
-                        .iter()
-                        .zip(pr[pr.len() - t.len()..].iter())
-                        .all(|(t, p)| strip_quotes(t.as_str()) == strip_quotes(p.as_str()));
-                    if suffix_match {
-                        return true;
-                    }
-                }
-                std::cmp::Ordering::Equal => {}
-            }
-        }
-    }
-
-    false
+    // If there are no references, assume okay. Otherwise the shorter name must be the
+    // end of the longer one, e.g. `tbl` matches `schema.tbl`.
+    possible_references.is_empty()
+        || possible_references.iter().any(|pr| {
+            targets.iter().any(|t| {
+                pr.iter()
+                    .rev()
+                    .zip(t.iter().rev())
+                    .all(|(p, t)| same_name(p, t))
+            })
+        })
 }
 
 #[cfg(test)]
@@ -162,7 +114,7 @@ mod tests {
 
         for (possible_references, targets, expected) in test_cases {
             assert_eq!(
-                object_ref_matches_table(&possible_references, &targets),
+                object_ref_matches_table(&possible_references, &targets, false),
                 expected
             );
         }

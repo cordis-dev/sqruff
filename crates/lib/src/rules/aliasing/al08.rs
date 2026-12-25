@@ -95,10 +95,7 @@ FROM
                 continue;
             };
 
-            let key = column_alias
-                .raw()
-                .to_uppercase()
-                .replace(['\"', '\'', '`'], "");
+            let key = column_alias.raw_normalized().to_uppercase();
 
             match used_aliases.entry(key) {
                 Entry::Occupied(entry) => {

@@ -1,0 +1,157 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: x
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: a
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: x
+        - comparison_operator:
+          - raw_comparison_operator: ==
+        - numeric_literal: '1'
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: y
+        - comparison_operator:
+          - raw_comparison_operator: ==
+        - numeric_literal: '2'
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: x
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: a
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: x
+        - keyword: ISNULL
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: y
+        - keyword: NOTNULL
+        - binary_operator: OR
+        - column_reference:
+          - naked_identifier: z
+        - keyword: NOT
+        - keyword: 'NULL'
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - expression:
+          - case_expression:
+            - keyword: CASE
+            - when_clause:
+              - keyword: WHEN
+              - expression:
+                - column_reference:
+                  - naked_identifier: x
+                - keyword: ISNULL
+              - keyword: THEN
+              - expression:
+                - numeric_literal: '1'
+            - else_clause:
+              - keyword: ELSE
+              - expression:
+                - numeric_literal: '2'
+            - keyword: END
+        - alias_expression:
+          - alias_operator:
+            - keyword: AS
+          - naked_identifier: b
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - update_statement:
+    - keyword: UPDATE
+    - table_reference:
+      - naked_identifier: a
+    - set_clause_list:
+      - keyword: SET
+      - set_clause:
+        - naked_identifier: x
+        - comparison_operator:
+          - raw_comparison_operator: ==
+        - expression:
+          - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: c
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+        - naked_identifier: x
+        - data_type:
+          - data_type_identifier: TEXT
+        - column_constraint_segment:
+          - keyword: DEFAULT
+          - expression:
+            - quoted_literal: '''a'''
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+        - column_constraint_segment:
+          - keyword: CHECK
+          - bracketed:
+            - start_bracket: (
+            - expression:
+              - column_reference:
+                - naked_identifier: x
+              - comparison_operator:
+                - raw_comparison_operator: ==
+              - quoted_literal: '''a'''
+            - end_bracket: )
+      - comma: ','
+      - column_definition:
+        - naked_identifier: y
+        - data_type:
+          - data_type_identifier: INT
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+        - column_constraint_segment:
+          - keyword: CHECK
+          - bracketed:
+            - start_bracket: (
+            - expression:
+              - column_reference:
+                - naked_identifier: y
+              - keyword: NOTNULL
+            - end_bracket: )
+      - end_bracket: )
+- statement_terminator: ;

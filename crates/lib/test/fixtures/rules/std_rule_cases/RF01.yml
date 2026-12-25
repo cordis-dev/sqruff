@@ -1368,3 +1368,33 @@ test_fail_redundantly_bracketed_join_target_unknown_table_snowflake:
   configs:
     core:
       dialect: snowflake
+
+test_pass_sqlite_alias_in_other_case:
+  pass_str: SELECT U.id FROM users AS u;
+  configs:
+    core:
+      dialect: sqlite
+
+test_pass_sqlite_quoted_names_in_other_case:
+  pass_str: SELECT u.id, orders.id FROM users AS [U] CROSS JOIN "Orders";
+  configs:
+    core:
+      dialect: sqlite
+
+test_pass_sqlite_trigger_uppercase_new:
+  pass_str: CREATE TRIGGER tr AFTER INSERT ON users BEGIN SELECT NEW.id; END;
+  configs:
+    core:
+      dialect: sqlite
+
+test_fail_sqlite_unknown_alias:
+  fail_str: SELECT z.id FROM users AS [U];
+  configs:
+    core:
+      dialect: sqlite
+
+test_pass_sqlite_update_bracketed_alias:
+  pass_str: UPDATE users AS [u] SET x = (SELECT a.x FROM a WHERE a.x = U.id);
+  configs:
+    core:
+      dialect: sqlite

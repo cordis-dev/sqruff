@@ -135,7 +135,7 @@ impl Selectable<'_> {
             table_aliases.push(AliasInfo {
                 ref_str: name
                     .as_ref()
-                    .map_or_else(|| SmolStr::new_static(""), |name| name.raw().clone()),
+                    .map_or_else(|| SmolStr::new_static(""), |name| name.raw_normalized()),
                 segment: name.clone(),
                 aliased: name.is_some(),
                 from_expression_element: self.selectable.clone(),

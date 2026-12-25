@@ -72,3 +72,15 @@ test_pass_table_names:
       b.c,
       c.d
     from a, b, c
+
+test_fail_tsql_bracketed_reference:
+  fail_str: SELECT [id], id FROM users;
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_sqlite_bracketed_alias:
+  fail_str: SELECT a AS [x], b AS x FROM users;
+  configs:
+    core:
+      dialect: sqlite

@@ -10,7 +10,9 @@ use sqruff_lib_core::parser::grammar::{Anything, Nothing, Ref};
 use sqruff_lib_core::parser::lexer::{Cursor, Matcher, Pattern};
 use sqruff_lib_core::parser::matchable::{Matchable, MatchableTrait};
 use sqruff_lib_core::parser::node_matcher::NodeMatcher;
-use sqruff_lib_core::parser::parsers::{CaseFold, RegexParser, StringParser, TypedParser};
+use sqruff_lib_core::parser::parsers::{
+    CaseFold, MultiStringParser, RegexParser, StringParser, TypedParser,
+};
 use sqruff_lib_core::parser::segments::generator::SegmentGenerator;
 use sqruff_lib_core::parser::segments::meta::MetaSegment;
 use sqruff_lib_core::parser::types::ParseMode;
@@ -77,6 +79,15 @@ pub fn raw_dialect() -> Dialect {
             SyntaxKind::NumericLiteral,
         )],
         "numeric_literal",
+    );
+
+    sqlite_dialect.insert_lexer_matchers(
+        vec![Matcher::string(
+            "double_equals",
+            "==",
+            SyntaxKind::RawComparisonOperator,
+        )],
+        "equals",
     );
 
     // SQLite accepts [name] as a quoted identifier, as T-SQL does.
@@ -261,8 +272,14 @@ pub fn raw_dialect() -> Dialect {
                 .into(),
         ),
         (
+            // A single value or a bracketed expression. A full expression would also take
+            // the constraint in `DEFAULT 1 NOT NULL`.
             "ColumnConstraintDefaultGrammar".into(),
-            Ref::new("ExpressionSegment").to_matchable().into(),
+            NodeMatcher::new(SyntaxKind::Expression, |_| {
+                Ref::new("Tail_Recurse_Expression_A_Grammar").to_matchable()
+            })
+            .to_matchable()
+            .into(),
         ),
         (
             "PatternMatchingGrammar".into(),
@@ -790,6 +807,30 @@ pub fn raw_dialect() -> Dialect {
             Vec::new(),
             false,
         ),
+    );
+
+    // `==` means the same as `=`.
+    sqlite_dialect.replace_grammar(
+        "EqualsSegment",
+        MultiStringParser::new(
+            vec!["=".into(), "==".into()],
+            SyntaxKind::RawComparisonOperator,
+        )
+        .to_matchable(),
+    );
+
+    sqlite_dialect.replace_grammar("IsNullGrammar", Ref::keyword("ISNULL").to_matchable());
+    sqlite_dialect.replace_grammar(
+        "NotNullGrammar",
+        one_of(vec![
+            Ref::keyword("NOTNULL").to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("NOT").to_matchable(),
+                Ref::keyword("NULL").to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
     );
 
     // SQLite does not support GROUPING SETS, despite inheriting ANSI's

@@ -184,7 +184,10 @@ impl RuleRF01 {
             }
         }
 
-        if !object_ref_matches_table(&possible_references, &targets) {
+        // SQLite ignores the case of names, even quoted ones.
+        let ignore_case = dialect == DialectKind::Sqlite;
+
+        if !object_ref_matches_table(&possible_references, &targets, ignore_case) {
             if let Some(parent) = query.parent() {
                 return self.resolve_reference(
                     r,
@@ -196,7 +199,11 @@ impl RuleRF01 {
                     true,
                 );
             } else if dml_target_table.is_empty()
-                || !object_ref_matches_table(&possible_references, &[dml_target_table.to_vec()])
+                || !object_ref_matches_table(
+                    &possible_references,
+                    &[dml_target_table.to_vec()],
+                    ignore_case,
+                )
             {
                 return LintResult::new(
                     tbl_refs[0].0.segments[0].clone().into(),
