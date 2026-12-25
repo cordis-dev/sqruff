@@ -291,3 +291,12 @@ test_pass_mysql_delimiter_after_its_own_first_character:
   configs:
     core:
       dialect: mysql
+
+test_pass_mysql_account_names:
+  pass_str: |
+    GRANT SELECT ON app.* TO 'a'@'%', b@localhost;
+    DROP USER `c`@"10.0.0.1";
+    ALTER USER USER() IDENTIFIED BY 'new';
+  configs:
+    core:
+      dialect: mysql

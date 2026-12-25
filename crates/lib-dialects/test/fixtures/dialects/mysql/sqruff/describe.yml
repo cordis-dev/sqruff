@@ -1,0 +1,132 @@
+file:
+- statement:
+  - describe_statement:
+    - keyword: DESCRIBE
+    - table_reference:
+      - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - describe_statement:
+    - keyword: DESC
+    - table_reference:
+      - naked_identifier: app
+      - dot: .
+      - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - describe_statement:
+    - keyword: EXPLAIN
+    - table_reference:
+      - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - describe_statement:
+    - keyword: DESCRIBE
+    - table_reference:
+      - naked_identifier: users
+    - column_reference:
+      - naked_identifier: name
+- statement_terminator: ;
+- statement:
+  - describe_statement:
+    - keyword: DESC
+    - table_reference:
+      - naked_identifier: users
+    - quoted_literal: '''na%'''
+- statement_terminator: ;
+- statement:
+  - explain_statement:
+    - keyword: DESCRIBE
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: id
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - explain_statement:
+    - keyword: DESC
+    - keyword: FORMAT
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - parameter: JSON
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: id
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - explain_statement:
+    - keyword: EXPLAIN
+    - keyword: ANALYZE
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: id
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - explain_statement:
+    - keyword: EXPLAIN
+    - keyword: FORMAT
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - parameter: tree
+    - update_statement:
+      - keyword: UPDATE
+      - table_reference:
+        - naked_identifier: users
+      - set_clause_list:
+        - keyword: SET
+        - set_clause:
+          - column_reference:
+            - naked_identifier: name
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - quoted_literal: '''x'''
+- statement_terminator: ;
+- statement:
+  - explain_statement:
+    - keyword: EXPLAIN
+    - replace_statement:
+      - keyword: REPLACE
+      - keyword: INTO
+      - table_reference:
+        - naked_identifier: users
+      - bracketed:
+        - start_bracket: (
+        - column_reference:
+          - naked_identifier: id
+        - end_bracket: )
+      - values_clause:
+        - keyword: VALUES
+        - bracketed:
+          - start_bracket: (
+          - numeric_literal: '1'
+          - end_bracket: )
+- statement_terminator: ;

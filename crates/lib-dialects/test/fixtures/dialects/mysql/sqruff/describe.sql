@@ -1,0 +1,10 @@
+DESCRIBE users;
+DESC app.users;
+EXPLAIN users;
+DESCRIBE users name;
+DESC users 'na%';
+DESCRIBE SELECT id FROM users;
+DESC FORMAT = JSON SELECT id FROM users;
+EXPLAIN ANALYZE SELECT id FROM users;
+EXPLAIN FORMAT = tree UPDATE users SET name = 'x';
+EXPLAIN REPLACE INTO users (id) VALUES (1);

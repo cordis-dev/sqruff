@@ -1,0 +1,28 @@
+CREATE USER app@localhost IDENTIFIED BY 'secret';
+CREATE USER a@localhost, 'b'@'10.0.0.%' IDENTIFIED WITH 'caching_sha2_password' BY 'secret';
+CREATE USER root@127.0.0.1, app@db.example.com;
+CREATE USER c IDENTIFIED BY 'secret' ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT;
+
+ALTER USER 'ssl_user'@'172.17.0.1' REQUIRE X509;
+ALTER USER IF EXISTS app@localhost IDENTIFIED BY 'new' REPLACE 'old' RETAIN CURRENT PASSWORD;
+ALTER USER USER() IDENTIFIED BY 'new';
+ALTER USER a@localhost DISCARD OLD PASSWORD, c IDENTIFIED WITH caching_sha2_password BY 'new';
+ALTER USER c DEFAULT ROLE ALL;
+ALTER USER c DEFAULT ROLE NONE;
+ALTER USER c WITH MAX_QUERIES_PER_HOUR 10 PASSWORD EXPIRE ACCOUNT LOCK;
+
+DROP USER app@localhost;
+DROP USER IF EXISTS a@localhost, 'b'@'10.0.0.%', c;
+
+GRANT FILE, REPLICATION SLAVE, REPLICATION CLIENT, SHOW DATABASES ON *.* TO repl@localhost;
+GRANT CREATE TEMPORARY TABLES, LOCK TABLES, CREATE ROUTINE, EVENT ON db1.* TO app@localhost;
+GRANT BINLOG_ADMIN, system_variables_admin ON *.* TO app@localhost WITH GRANT OPTION;
+GRANT ALL PRIVILEGES ON `db1` . * TO 'app'@'localhost';
+GRANT USAGE ON * . * TO 'app'@'localhost';
+GRANT SELECT (id, name), INSERT ON db1.users TO app@localhost;
+GRANT PROXY ON 'app'@'localhost' TO 'admin'@'%' WITH GRANT OPTION;
+
+REVOKE LOCK TABLES, EVENT ON db1.* FROM app@localhost;
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM app@localhost;
+REVOKE PROXY ON 'app'@'localhost' FROM 'admin'@'%';
+REVOKE 'reader', 'writer' FROM app@localhost;

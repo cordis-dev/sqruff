@@ -1,0 +1,8 @@
+file:
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: BINARY
+    - keyword: LOG
+    - keyword: STATUS
+- statement_terminator: ;

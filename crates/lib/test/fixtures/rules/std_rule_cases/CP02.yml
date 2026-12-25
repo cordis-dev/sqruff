@@ -467,3 +467,14 @@ test_pass_placeholder_templater_percent_parameters:
     templater:
       placeholder:
         param_style: percent
+
+test_pass_mysql_account_names_are_case_sensitive:
+  pass_str: |
+    SELECT id FROM users;
+    DROP USER webApp@localhost;
+    GRANT SELECT ON app.* TO App;
+    ALTER USER app@localhost DEFAULT ROLE NONE;
+    SHOW ENGINE InnoDB STATUS;
+  configs:
+    core:
+      dialect: mysql

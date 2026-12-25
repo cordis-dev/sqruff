@@ -1,0 +1,2 @@
+-- MySQL 8.2 and later
+SHOW BINARY LOG STATUS;

@@ -159,6 +159,18 @@ from foo as bar
             return Vec::new();
         }
 
+        // MySQL account names are case-sensitive, even when they are unquoted.
+        if matches!(
+            context.dialect.name,
+            DialectKind::Mysql | DialectKind::Mariadb | DialectKind::Doris | DialectKind::Starrocks
+        ) && context
+            .parent_stack
+            .last()
+            .is_some_and(|it| it.is_type(SyntaxKind::RoleReference))
+        {
+            return Vec::new();
+        }
+
         // Skip templated segments (e.g. placeholder parameters like `:accountId`)
         // to avoid incorrect capitalisation suggestions.
         if context.segment.is_templated() {

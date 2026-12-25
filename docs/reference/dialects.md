@@ -1670,7 +1670,7 @@ Apache Doris SQL dialect, based on MySQL.
 ```
 
 <details>
-<summary>Segment types (277)</summary>
+<summary>Segment types (279)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -1687,6 +1687,7 @@ Apache Doris SQL dialect, based on MySQL.
 <li><code>alter_sequence_statement</code></li>
 <li><code>alter_table_online_ddl_option</code></li>
 <li><code>alter_table_statement</code></li>
+<li><code>alter_user_statement</code></li>
 <li><code>alter_view_statement</code></li>
 <li><code>ampersand</code></li>
 <li><code>analyze_table_statement</code></li>
@@ -1903,6 +1904,7 @@ Apache Doris SQL dialect, based on MySQL.
 <li><code>set_schema_statement</code></li>
 <li><code>set_statement</code></li>
 <li><code>set_transaction_statement</code></li>
+<li><code>show_statement</code></li>
 <li><code>sign_indicator</code></li>
 <li><code>single_quote</code></li>
 <li><code>slice</code></li>
@@ -3738,7 +3740,7 @@ MariaDB SQL dialect, a community-developed fork of MySQL.
 ```
 
 <details>
-<summary>Segment types (278)</summary>
+<summary>Segment types (280)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -3756,6 +3758,7 @@ MariaDB SQL dialect, a community-developed fork of MySQL.
 <li><code>alter_sequence_statement</code></li>
 <li><code>alter_table_online_ddl_option</code></li>
 <li><code>alter_table_statement</code></li>
+<li><code>alter_user_statement</code></li>
 <li><code>alter_view_statement</code></li>
 <li><code>ampersand</code></li>
 <li><code>analyze_table_statement</code></li>
@@ -3968,6 +3971,7 @@ MariaDB SQL dialect, a community-developed fork of MySQL.
 <li><code>set_schema_statement</code></li>
 <li><code>set_statement</code></li>
 <li><code>set_transaction_statement</code></li>
+<li><code>show_statement</code></li>
 <li><code>sign_indicator</code></li>
 <li><code>single_quote</code></li>
 <li><code>slice</code></li>
@@ -4345,7 +4349,7 @@ MySQL SQL dialect for the popular open-source database.
 ```
 
 <details>
-<summary>Segment types (270)</summary>
+<summary>Segment types (272)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -4362,6 +4366,7 @@ MySQL SQL dialect for the popular open-source database.
 <li><code>alter_sequence_statement</code></li>
 <li><code>alter_table_online_ddl_option</code></li>
 <li><code>alter_table_statement</code></li>
+<li><code>alter_user_statement</code></li>
 <li><code>alter_view_statement</code></li>
 <li><code>ampersand</code></li>
 <li><code>analyze_table_statement</code></li>
@@ -4570,6 +4575,7 @@ MySQL SQL dialect for the popular open-source database.
 <li><code>set_schema_statement</code></li>
 <li><code>set_statement</code></li>
 <li><code>set_transaction_statement</code></li>
+<li><code>show_statement</code></li>
 <li><code>sign_indicator</code></li>
 <li><code>single_quote</code></li>
 <li><code>slice</code></li>
@@ -6674,7 +6680,7 @@ StarRocks SQL dialect for real-time analytical workloads.
 ```
 
 <details>
-<summary>Segment types (286)</summary>
+<summary>Segment types (288)</summary>
 <ul>
 <li><code>access_object</code></li>
 <li><code>access_permission</code></li>
@@ -6691,6 +6697,7 @@ StarRocks SQL dialect for real-time analytical workloads.
 <li><code>alter_sequence_statement</code></li>
 <li><code>alter_table_online_ddl_option</code></li>
 <li><code>alter_table_statement</code></li>
+<li><code>alter_user_statement</code></li>
 <li><code>alter_view_statement</code></li>
 <li><code>ampersand</code></li>
 <li><code>analyze_table_statement</code></li>
@@ -6914,6 +6921,7 @@ StarRocks SQL dialect for real-time analytical workloads.
 <li><code>set_schema_statement</code></li>
 <li><code>set_statement</code></li>
 <li><code>set_transaction_statement</code></li>
+<li><code>show_statement</code></li>
 <li><code>sign_indicator</code></li>
 <li><code>single_quote</code></li>
 <li><code>slice</code></li>

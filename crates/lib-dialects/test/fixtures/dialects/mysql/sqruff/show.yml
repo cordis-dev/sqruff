@@ -1,0 +1,452 @@
+file:
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: TABLES
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: FULL
+    - keyword: TABLES
+    - keyword: FROM
+    - database_reference:
+      - naked_identifier: app
+    - keyword: LIKE
+    - quoted_literal: '''tbl%'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: EXTENDED
+    - keyword: FULL
+    - keyword: TABLES
+    - keyword: IN
+    - database_reference:
+      - naked_identifier: app
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: table_type
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: '''VIEW'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: TABLE
+    - keyword: STATUS
+    - keyword: FROM
+    - database_reference:
+      - naked_identifier: app
+    - keyword: LIKE
+    - quoted_literal: '''tbl%'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: OPEN
+    - keyword: TABLES
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: TRIGGERS
+    - keyword: IN
+    - database_reference:
+      - naked_identifier: app
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: FULL
+    - keyword: TRIGGERS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: EVENTS
+    - keyword: FROM
+    - database_reference:
+      - naked_identifier: app
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: COLUMNS
+    - keyword: FROM
+    - table_reference:
+      - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: EXTENDED
+    - keyword: FULL
+    - keyword: FIELDS
+    - keyword: FROM
+    - table_reference:
+      - naked_identifier: users
+    - keyword: FROM
+    - database_reference:
+      - naked_identifier: app
+    - keyword: LIKE
+    - quoted_literal: '''na%'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: INDEX
+    - keyword: FROM
+    - table_reference:
+      - naked_identifier: app
+      - dot: .
+      - naked_identifier: users
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: Key_name
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: '''PRIMARY'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: KEYS
+    - keyword: IN
+    - table_reference:
+      - naked_identifier: users
+    - keyword: IN
+    - database_reference:
+      - naked_identifier: app
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: DATABASES
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: SCHEMAS
+    - keyword: LIKE
+    - quoted_literal: '''app%'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: COLLATION
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: charset
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: '''utf8mb4'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: CHARACTER
+    - keyword: SET
+    - keyword: LIKE
+    - quoted_literal: '''utf8%'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: CHARSET
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: STATUS
+    - keyword: LIKE
+    - quoted_literal: '''Threads%'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: GLOBAL
+    - keyword: VARIABLES
+    - keyword: LIKE
+    - quoted_literal: '''have_ssl'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: SESSION
+    - keyword: STATUS
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: variable_name
+        - keyword: LIKE
+        - quoted_literal: '''Com%'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: PROCEDURE
+    - keyword: STATUS
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: db
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: '''app'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: FUNCTION
+    - keyword: STATUS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: FUNCTION
+    - keyword: CODE
+    - object_reference:
+      - naked_identifier: f
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: CREATE
+    - keyword: VIEW
+    - table_reference:
+      - naked_identifier: app
+      - dot: .
+      - naked_identifier: v
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: CREATE
+    - keyword: DATABASE
+    - keyword: IF
+    - keyword: NOT
+    - keyword: EXISTS
+    - database_reference:
+      - naked_identifier: app
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: CREATE
+    - keyword: PROCEDURE
+    - object_reference:
+      - naked_identifier: app
+      - dot: .
+      - naked_identifier: p
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: CREATE
+    - keyword: TRIGGER
+    - object_reference:
+      - naked_identifier: tr
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: CREATE
+    - keyword: USER
+    - role_reference:
+      - quoted_identifier: '''app'''
+      - at_sign_literal: '@'
+      - quoted_identifier: '''localhost'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: GRANTS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: GRANTS
+    - keyword: FOR
+    - role_reference:
+      - naked_identifier: app
+      - at_sign_literal: '@localhost'
+    - keyword: USING
+    - role_reference:
+      - quoted_identifier: '''reader'''
+    - comma: ','
+    - role_reference:
+      - quoted_identifier: '''writer'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: GRANTS
+    - keyword: FOR
+    - role_reference:
+      - keyword: CURRENT_USER
+      - bracketed:
+        - start_bracket: (
+        - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: ENGINE
+    - parameter: InnoDB
+    - keyword: STATUS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: ENGINE
+    - quoted_literal: '''performance_schema'''
+    - keyword: STATUS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: ENGINE
+    - keyword: ALL
+    - keyword: MUTEX
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: STORAGE
+    - keyword: ENGINES
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: FULL
+    - keyword: PROCESSLIST
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: PLUGINS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: PRIVILEGES
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: PROFILES
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: PROFILE
+    - keyword: CPU
+    - comma: ','
+    - keyword: BLOCK
+    - keyword: IO
+    - keyword: FOR
+    - keyword: QUERY
+    - numeric_literal: '2'
+    - limit_clause:
+      - keyword: LIMIT
+      - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: WARNINGS
+    - limit_clause:
+      - keyword: LIMIT
+      - numeric_literal: '10'
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: ERRORS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: MASTER
+    - keyword: STATUS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: MASTER
+    - keyword: LOGS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: BINARY
+    - keyword: LOGS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: BINLOG
+    - keyword: EVENTS
+    - keyword: IN
+    - quoted_literal: '''binlog.000001'''
+    - keyword: FROM
+    - numeric_literal: '4'
+    - limit_clause:
+      - keyword: LIMIT
+      - numeric_literal: '2'
+      - comma: ','
+      - numeric_literal: '5'
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: RELAYLOG
+    - keyword: EVENTS
+    - keyword: FOR
+    - keyword: CHANNEL
+    - quoted_literal: '''c1'''
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: SLAVE
+    - keyword: HOSTS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: SLAVE
+    - keyword: STATUS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: REPLICAS
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: REPLICA
+    - keyword: STATUS
+    - keyword: FOR
+    - keyword: CHANNEL
+    - quoted_literal: '''c1'''
+- statement_terminator: ;

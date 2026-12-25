@@ -1,0 +1,6 @@
+SHOW CREATE TABLE users;
+SHOW COLUMNS FROM users;
+DESCRIBE users;
+ALTER USER app@localhost IDENTIFIED BY 'new';
+CREATE DATABASE app CHARSET utf8mb4;
+GRANT ALL PRIVILEGES ON app.* TO app@localhost IDENTIFIED BY 'secret';

@@ -1,0 +1,25 @@
+file:
+- statement:
+  - create_view_statement:
+    - keyword: CREATE
+    - definer_segment:
+      - keyword: DEFINER
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - role_reference:
+        - naked_identifier: root
+        - at_sign_literal: '@localhost'
+    - keyword: VIEW
+    - table_reference:
+      - naked_identifier: v
+    - keyword: AS
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - numeric_literal: '1'
+          - alias_expression:
+            - alias_operator:
+              - keyword: AS
+            - naked_identifier: a
+- statement_terminator: ;

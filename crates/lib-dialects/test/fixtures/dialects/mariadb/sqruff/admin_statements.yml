@@ -1,0 +1,70 @@
+file:
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: COLUMNS
+    - keyword: FROM
+    - table_reference:
+      - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - describe_statement:
+    - keyword: DESCRIBE
+    - table_reference:
+      - naked_identifier: users
+- statement_terminator: ;
+- statement:
+  - alter_user_statement:
+    - keyword: ALTER
+    - keyword: USER
+    - role_reference:
+      - naked_identifier: app
+      - at_sign_literal: '@localhost'
+    - keyword: IDENTIFIED
+    - keyword: BY
+    - quoted_literal: '''new'''
+- statement_terminator: ;
+- statement:
+  - create_database_statement:
+    - keyword: CREATE
+    - keyword: DATABASE
+    - database_reference:
+      - naked_identifier: app
+    - create_option_segment:
+      - keyword: CHARSET
+      - character_set: utf8mb4
+- statement_terminator: ;
+- statement:
+  - access_statement:
+    - access_statement:
+      - grant_statement:
+        - grant_statement:
+          - keyword: GRANT
+          - access_permissions:
+            - access_permission:
+              - access_permission:
+                - keyword: ALL
+                - keyword: PRIVILEGES
+          - keyword: ON
+          - access_object:
+            - access_object:
+              - wildcard_identifier:
+                - naked_identifier: app
+                - dot: .
+                - star: '*'
+          - keyword: TO
+          - role_reference:
+            - naked_identifier: app
+            - at_sign_literal: '@localhost'
+          - keyword: IDENTIFIED
+          - keyword: BY
+          - quoted_literal: '''secret'''
+- statement_terminator: ;

@@ -1,0 +1,70 @@
+file:
+- statement:
+  - create_database_statement:
+    - keyword: CREATE
+    - keyword: DATABASE
+    - keyword: IF
+    - keyword: NOT
+    - keyword: EXISTS
+    - database_reference:
+      - naked_identifier: app
+    - create_option_segment:
+      - keyword: DEFAULT
+      - keyword: CHARSET
+      - character_set: utf8mb4
+    - create_option_segment:
+      - keyword: COLLATE
+      - collation_reference:
+        - naked_identifier: utf8mb4_general_ci
+- statement_terminator: ;
+- statement:
+  - create_database_statement:
+    - keyword: CREATE
+    - keyword: DATABASE
+    - database_reference:
+      - quoted_identifier: '`my-app`'
+    - create_option_segment:
+      - keyword: CHARSET
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - character_set: utf8mb4
+- statement_terminator: ;
+- statement:
+  - create_database_statement:
+    - keyword: CREATE
+    - keyword: SCHEMA
+    - database_reference:
+      - naked_identifier: app2
+    - create_option_segment:
+      - keyword: CHARSET
+      - quoted_literal: '''utf8mb4'''
+- statement_terminator: ;
+- statement:
+  - alter_database_statement:
+    - keyword: ALTER
+    - keyword: DATABASE
+    - database_reference:
+      - naked_identifier: app
+    - alter_option_segment:
+      - keyword: CHARSET
+      - character_set: utf8mb4
+- statement_terminator: ;
+- statement:
+  - alter_database_statement:
+    - keyword: ALTER
+    - keyword: DATABASE
+    - database_reference:
+      - naked_identifier: app
+    - alter_option_segment:
+      - keyword: DEFAULT
+      - keyword: CHARSET
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - character_set: utf8mb4
+    - alter_option_segment:
+      - keyword: COLLATE
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - collation_reference:
+        - naked_identifier: utf8mb4_bin
+- statement_terminator: ;

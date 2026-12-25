@@ -145,7 +145,7 @@ pub fn raw_dialect() -> Dialect {
     mysql.insert_lexer_matchers(
         vec![Matcher::regex(
             "at_sign",
-            r"@@?[a-zA-Z0-9_$]*(\.[a-zA-Z0-9_$]+)?",
+            r"@@?[a-zA-Z0-9_$]*(\.[a-zA-Z0-9_$]+)*",
             SyntaxKind::AtSignLiteral,
         )],
         "word",
@@ -281,14 +281,6 @@ pub fn raw_dialect() -> Dialect {
     mysql.add([(
         "DualIdentifierSegment".into(),
         StringParser::new("DUAL", SyntaxKind::NakedIdentifier)
-            .to_matchable()
-            .into(),
-    )]);
-
-    // AtSignLiteralSegment.
-    mysql.add([(
-        "AtSignLiteralSegment".into(),
-        TypedParser::new(SyntaxKind::AtSignLiteral, SyntaxKind::AtSignLiteral)
             .to_matchable()
             .into(),
     )]);
@@ -1389,6 +1381,80 @@ pub fn raw_dialect() -> Dialect {
     mysql.replace_grammar("CreateUserStatementSegment", create_user_grammar(false));
 
     mysql.replace_grammar(
+        "DropUserStatementSegment",
+        Sequence::new(vec![
+            keywords("DROP USER"),
+            Ref::new("IfExistsGrammar").optional().to_matchable(),
+            Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()]).to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
+    mysql.replace_grammar(
+        "DescribeStatementSegment",
+        Sequence::new(vec![
+            any_keyword("DESCRIBE DESC EXPLAIN").to_matchable(),
+            Ref::new("TableReferenceSegment").to_matchable(),
+            one_of(vec![
+                Ref::new("ColumnReferenceSegment").to_matchable(),
+                Ref::new("QuotedLiteralSegment").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
+    mysql.replace_grammar(
+        "ExplainStatementSegment",
+        Sequence::new(vec![
+            any_keyword("EXPLAIN DESCRIBE DESC").to_matchable(),
+            Ref::keyword("ANALYZE").optional().to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("FORMAT").to_matchable(),
+                Ref::new("EqualsSegment").to_matchable(),
+                Ref::new("ParameterNameSegment").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+            one_of(vec![
+                ansi::explainable_stmt().to_matchable(),
+                Ref::new("ReplaceSegment").to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
+    mysql.add([
+        (
+            "AlterUserStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::AlterUserStatement, |_| alter_user_grammar())
+                .to_matchable()
+                .into(),
+        ),
+        (
+            // `USER()`, which names the current account in `ALTER USER`.
+            "UserFunctionReferenceSegment".into(),
+            NodeMatcher::new(SyntaxKind::RoleReference, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("USER").to_matchable(),
+                    Bracketed::new(vec![]).to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "ShowStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::ShowStatement, |_| show_statement_grammar())
+                .to_matchable()
+                .into(),
+        ),
+    ]);
+
+    mysql.replace_grammar(
         "ColumnConstraintSegment",
         column_constraint_grammar(false, false),
     );
@@ -1663,15 +1729,20 @@ pub fn raw_dialect() -> Dialect {
                     Ref::new("DoubleQuotedLiteralSegment").to_matchable(),
                 ])
                 .to_matchable(),
-                Sequence::new(vec![
-                    Ref::new("AtSignLiteralSegment").to_matchable(),
-                    one_of(vec![
-                        Ref::new("NakedIdentifierSegment").to_matchable(),
-                        Ref::new("QuotedIdentifierSegment").to_matchable(),
-                        Ref::new("SingleQuotedIdentifierSegment").to_matchable(),
-                        Ref::new("DoubleQuotedLiteralSegment").to_matchable(),
+                one_of(vec![
+                    Sequence::new(vec![
+                        StringParser::new("@", SyntaxKind::AtSignLiteral).to_matchable(),
+                        one_of(vec![
+                            Ref::new("NakedIdentifierSegment").to_matchable(),
+                            Ref::new("QuotedIdentifierSegment").to_matchable(),
+                            Ref::new("SingleQuotedIdentifierSegment").to_matchable(),
+                            Ref::new("DoubleQuotedLiteralSegment").to_matchable(),
+                        ])
+                        .to_matchable(),
                     ])
                     .to_matchable(),
+                    // An unquoted host is lexed together with its `@`.
+                    RegexParser::new(r"@[A-Z0-9_$.]+", SyntaxKind::AtSignLiteral).to_matchable(),
                 ])
                 .config(|this| this.optional())
                 .to_matchable(),
@@ -3563,7 +3634,7 @@ pub fn raw_dialect() -> Dialect {
             NodeMatcher::new(SyntaxKind::UnlockTableStatement, |_| {
                 Sequence::new(vec![
                     Ref::keyword("UNLOCK").to_matchable(),
-                    table_or_tables_keyword(),
+                    any_keyword("TABLE TABLES").to_matchable(),
                 ])
                 .to_matchable()
             })
@@ -3914,8 +3985,7 @@ pub fn raw_dialect() -> Dialect {
                 Ref::keyword("DEFAULT").optional().to_matchable(),
                 one_of(vec![
                     Sequence::new(vec![
-                        Ref::keyword("CHARACTER").to_matchable(),
-                        Ref::keyword("SET").to_matchable(),
+                        charset_grammar(),
                         Ref::new("EqualsSegment").optional().to_matchable(),
                         one_of(vec![
                             Ref::new("CharacterSetSegment").to_matchable(),
@@ -3977,8 +4047,7 @@ pub fn raw_dialect() -> Dialect {
             one_of(vec![
                 Sequence::new(vec![
                     Ref::keyword("DEFAULT").optional().to_matchable(),
-                    Ref::keyword("CHARACTER").to_matchable(),
-                    Ref::keyword("SET").to_matchable(),
+                    charset_grammar(),
                     Ref::new("EqualsSegment").optional().to_matchable(),
                     one_of(vec![
                         Ref::new("CharacterSetSegment").to_matchable(),
@@ -4022,133 +4091,6 @@ pub fn raw_dialect() -> Dialect {
         .into(),
     )]);
 
-    // GrantStatementSegment - MySQL GRANT with additional features.
-    mysql.replace_grammar(
-        "AccessStatementSegment",
-        one_of(vec![
-            // GRANT
-            Sequence::new(vec![
-                Ref::keyword("GRANT").to_matchable(),
-                Delimited::new(vec![
-                    one_of(vec![
-                        Sequence::new(vec![
-                            Ref::keyword("ALL").to_matchable(),
-                            Ref::keyword("PRIVILEGES").optional().to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            one_of(vec![
-                                Ref::keyword("SELECT").to_matchable(),
-                                Ref::keyword("INSERT").to_matchable(),
-                                Ref::keyword("UPDATE").to_matchable(),
-                                Ref::keyword("DELETE").to_matchable(),
-                                Ref::keyword("CREATE").to_matchable(),
-                                Ref::keyword("DROP").to_matchable(),
-                                Ref::keyword("ALTER").to_matchable(),
-                                Ref::keyword("INDEX").to_matchable(),
-                                Ref::keyword("EXECUTE").to_matchable(),
-                                Ref::keyword("REFERENCES").to_matchable(),
-                                Ref::keyword("RELOAD").to_matchable(),
-                                Ref::keyword("PROCESS").to_matchable(),
-                                Ref::keyword("SUPER").to_matchable(),
-                                Ref::keyword("USAGE").to_matchable(),
-                                Ref::keyword("TRIGGER").to_matchable(),
-                                Sequence::new(vec![
-                                    Ref::keyword("CREATE").to_matchable(),
-                                    Ref::keyword("VIEW").to_matchable(),
-                                ])
-                                .to_matchable(),
-                                Sequence::new(vec![
-                                    Ref::keyword("SHOW").to_matchable(),
-                                    Ref::keyword("VIEW").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Bracketed::new(vec![
-                                Delimited::new(vec![
-                                    Ref::new("ColumnReferenceSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .config(|this| this.optional())
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
-                Ref::keyword("ON").to_matchable(),
-                one_of(vec![
-                    Sequence::new(vec![
-                        one_of(vec![
-                            Ref::keyword("TABLE").to_matchable(),
-                            Ref::keyword("FUNCTION").to_matchable(),
-                            Ref::keyword("PROCEDURE").to_matchable(),
-                        ])
-                        .config(|this| this.optional())
-                        .to_matchable(),
-                        Ref::new("ObjectReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
-                Ref::keyword("TO").to_matchable(),
-                Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()])
-                    .to_matchable(),
-                Sequence::new(vec![
-                    Ref::keyword("WITH").to_matchable(),
-                    Ref::keyword("GRANT").to_matchable(),
-                    Ref::keyword("OPTION").to_matchable(),
-                ])
-                .config(|this| this.optional())
-                .to_matchable(),
-            ])
-            .to_matchable(),
-            // REVOKE
-            Sequence::new(vec![
-                Ref::keyword("REVOKE").to_matchable(),
-                Delimited::new(vec![
-                    one_of(vec![
-                        Sequence::new(vec![
-                            Ref::keyword("ALL").to_matchable(),
-                            Ref::keyword("PRIVILEGES").optional().to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Ref::keyword("SELECT").to_matchable(),
-                        Ref::keyword("INSERT").to_matchable(),
-                        Ref::keyword("UPDATE").to_matchable(),
-                        Ref::keyword("DELETE").to_matchable(),
-                        Ref::keyword("USAGE").to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
-                Ref::keyword("ON").to_matchable(),
-                one_of(vec![
-                    Sequence::new(vec![
-                        one_of(vec![
-                            Ref::keyword("TABLE").to_matchable(),
-                            Ref::keyword("FUNCTION").to_matchable(),
-                            Ref::keyword("PROCEDURE").to_matchable(),
-                        ])
-                        .config(|this| this.optional())
-                        .to_matchable(),
-                        Ref::new("ObjectReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
-                Ref::keyword("FROM").to_matchable(),
-                Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()])
-                    .to_matchable(),
-            ])
-            .to_matchable(),
-        ])
-        .to_matchable(),
-    );
-
     mysql.replace_grammar(
         "AccessPermissionSegment",
         NodeMatcher::new(SyntaxKind::AccessPermission, |_| {
@@ -4159,33 +4101,12 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .to_matchable(),
                 Sequence::new(vec![
-                    one_of(vec![
-                        Ref::keyword("SELECT").to_matchable(),
-                        Ref::keyword("INSERT").to_matchable(),
-                        Ref::keyword("UPDATE").to_matchable(),
-                        Ref::keyword("DELETE").to_matchable(),
-                        Ref::keyword("CREATE").to_matchable(),
-                        Ref::keyword("DROP").to_matchable(),
-                        Ref::keyword("ALTER").to_matchable(),
-                        Ref::keyword("INDEX").to_matchable(),
-                        Ref::keyword("EXECUTE").to_matchable(),
-                        Ref::keyword("REFERENCES").to_matchable(),
-                        Ref::keyword("RELOAD").to_matchable(),
-                        Ref::keyword("PROCESS").to_matchable(),
-                        Ref::keyword("SUPER").to_matchable(),
-                        Ref::keyword("USAGE").to_matchable(),
-                        Ref::keyword("TRIGGER").to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("CREATE").to_matchable(),
-                            Ref::keyword("VIEW").to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("SHOW").to_matchable(),
-                            Ref::keyword("VIEW").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
+                    one_of(
+                        STATIC_PRIVILEGES
+                            .iter()
+                            .map(|privilege| keywords(privilege))
+                            .collect(),
+                    )
                     .to_matchable(),
                     Bracketed::new(vec![
                         Delimited::new(vec![Ref::new("ColumnReferenceSegment").to_matchable()])
@@ -4195,6 +4116,8 @@ pub fn raw_dialect() -> Dialect {
                     .to_matchable(),
                 ])
                 .to_matchable(),
+                // Dynamic privileges, which plugins can add to, e.g. `BINLOG_ADMIN`.
+                RegexParser::new(r"[A-Z]+(_[A-Z]+)+", SyntaxKind::Parameter).to_matchable(),
             ])
             .to_matchable()
         })
@@ -4212,14 +4135,18 @@ pub fn raw_dialect() -> Dialect {
                 .config(|this| this.optional())
                 .to_matchable(),
                 one_of(vec![
+                    Ref::new("WildcardIdentifierSegment").to_matchable(),
+                    // `*.*`, and `* . *` and `db . *` as phpMyAdmin exports them.
                     Sequence::new(vec![
-                        Ref::new("StarSegment").to_matchable(),
-                        Ref::new("ObjectReferenceDelimiterGrammar").to_matchable(),
+                        one_of(vec![
+                            Ref::new("StarSegment").to_matchable(),
+                            Ref::new("SingleIdentifierGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Ref::new("DotSegment").to_matchable(),
                         Ref::new("StarSegment").to_matchable(),
                     ])
-                    .allow_gaps(false)
                     .to_matchable(),
-                    Ref::new("WildcardIdentifierSegment").to_matchable(),
                     Ref::new("ObjectReferenceSegment").to_matchable(),
                 ])
                 .to_matchable(),
@@ -4247,25 +4174,32 @@ pub fn raw_dialect() -> Dialect {
                         Ref::new("AccessObjectSegment").to_matchable(),
                     ])
                     .to_matchable(),
+                    proxy_on_account(),
                     Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()])
                         .to_matchable(),
                 ])
                 .to_matchable(),
                 Ref::keyword("TO").to_matchable(),
-                Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()])
-                    .to_matchable(),
-                one_of(vec![
+                // MySQL 5.7 and MariaDB can also create the account here.
+                Delimited::new(vec![
                     Sequence::new(vec![
-                        Ref::keyword("WITH").to_matchable(),
-                        Ref::keyword("GRANT").to_matchable(),
-                        Ref::keyword("OPTION").to_matchable(),
+                        Ref::new("RoleReferenceSegment").to_matchable(),
+                        authentication_grammar()
+                            .config(|this| this.optional())
+                            .to_matchable(),
                     ])
                     .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("WITH").to_matchable(),
-                        Ref::keyword("ADMIN").to_matchable(),
-                        Ref::keyword("OPTION").to_matchable(),
+                ])
+                .to_matchable(),
+                require_grammar(),
+                Sequence::new(vec![
+                    Ref::keyword("WITH").to_matchable(),
+                    AnyNumberOf::new(vec![
+                        keywords("GRANT OPTION"),
+                        keywords("ADMIN OPTION"),
+                        resource_limit_grammar(),
                     ])
+                    .config(|this| this.min_times(1))
                     .to_matchable(),
                 ])
                 .config(|this| this.optional())
@@ -4280,9 +4214,26 @@ pub fn raw_dialect() -> Dialect {
         NodeMatcher::new(SyntaxKind::RevokeStatement, |_| {
             Sequence::new(vec![
                 Ref::keyword("REVOKE").to_matchable(),
-                Ref::new("AccessPermissionsSegment").to_matchable(),
-                Ref::keyword("ON").to_matchable(),
-                Ref::new("AccessObjectSegment").to_matchable(),
+                Ref::new("IfExistsGrammar").optional().to_matchable(),
+                one_of(vec![
+                    Sequence::new(vec![
+                        Ref::new("AccessPermissionsSegment").to_matchable(),
+                        Ref::keyword("ON").to_matchable(),
+                        Ref::new("AccessObjectSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("ALL").to_matchable(),
+                        Ref::keyword("PRIVILEGES").optional().to_matchable(),
+                        Ref::new("CommaSegment").to_matchable(),
+                        keywords("GRANT OPTION"),
+                    ])
+                    .to_matchable(),
+                    proxy_on_account(),
+                    Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()])
+                        .to_matchable(),
+                ])
+                .to_matchable(),
                 Ref::keyword("FROM").to_matchable(),
                 Ref::new("AccessTargetSegment").to_matchable(),
             ])
@@ -4752,6 +4703,8 @@ pub fn raw_dialect() -> Dialect {
                 Ref::new("LoadDataSegment").to_matchable(),
                 Ref::new("ReplaceSegment").to_matchable(),
                 Ref::new("AlterDatabaseStatementSegment").to_matchable(),
+                Ref::new("AlterUserStatementSegment").to_matchable(),
+                Ref::new("ShowStatementSegment").to_matchable(),
                 Ref::new("ReturnStatementSegment").to_matchable(),
                 Ref::new("SetNamesStatementSegment").to_matchable(),
                 Ref::new("CreateEventStatementSegment").to_matchable(),
@@ -4769,14 +4722,6 @@ pub fn raw_dialect() -> Dialect {
     );
 
     mysql
-}
-
-fn table_or_tables_keyword() -> Matchable {
-    one_of(vec![
-        Ref::keyword("TABLE").to_matchable(),
-        Ref::keyword("TABLES").to_matchable(),
-    ])
-    .to_matchable()
 }
 
 /// `allow_wait_and_concurrent` adds MariaDB's `WRITE CONCURRENT` and `WAIT n | NOWAIT`.
@@ -4805,7 +4750,7 @@ pub(crate) fn lock_tables_statement_grammar(allow_wait_and_concurrent: bool) -> 
 
     let mut elements = vec![
         Ref::keyword("LOCK").to_matchable(),
-        table_or_tables_keyword(),
+        any_keyword("TABLE TABLES").to_matchable(),
         MetaSegment::indent().to_matchable(),
         Delimited::new(vec![
             Sequence::new(vec![
@@ -5848,95 +5793,46 @@ pub(crate) fn create_user_grammar(allow_or_replace: bool) -> Matchable {
         Delimited::new(vec![
             Sequence::new(vec![
                 Ref::new("RoleReferenceSegment").to_matchable(),
-                Sequence::new(vec![
-                    Delimited::new(vec![
-                        Sequence::new(vec![
-                            Ref::keyword("IDENTIFIED").to_matchable(),
-                            one_of(vec![
-                                Sequence::new(vec![
-                                    Ref::keyword("BY").to_matchable(),
-                                    one_of(vec![
-                                        Sequence::new(vec![
-                                            Ref::keyword("RANDOM").to_matchable(),
-                                            Ref::keyword("PASSWORD").to_matchable(),
-                                        ])
-                                        .to_matchable(),
-                                        Ref::new("QuotedLiteralSegment").to_matchable(),
-                                    ])
-                                    .to_matchable(),
-                                ])
-                                .to_matchable(),
-                                Sequence::new(vec![
-                                    Ref::keyword("WITH").to_matchable(),
-                                    Ref::new("ObjectReferenceSegment").to_matchable(),
-                                    Sequence::new(vec![
-                                        one_of(vec![
-                                            Sequence::new(vec![
-                                                Ref::keyword("BY").to_matchable(),
-                                                one_of(vec![
-                                                    Sequence::new(vec![
-                                                        Ref::keyword("RANDOM").to_matchable(),
-                                                        Ref::keyword("PASSWORD").to_matchable(),
-                                                    ])
-                                                    .to_matchable(),
-                                                    Ref::new("QuotedLiteralSegment").to_matchable(),
-                                                ])
-                                                .to_matchable(),
-                                            ])
-                                            .to_matchable(),
-                                            Sequence::new(vec![
-                                                Ref::keyword("AS").to_matchable(),
-                                                Ref::new("QuotedLiteralSegment").to_matchable(),
-                                            ])
-                                            .to_matchable(),
-                                            Sequence::new(vec![
-                                                Ref::keyword("INITIAL").to_matchable(),
-                                                Ref::keyword("AUTHENTICATION").to_matchable(),
-                                                Ref::keyword("IDENTIFIED").to_matchable(),
-                                                one_of(vec![
-                                                    Sequence::new(vec![
-                                                        Ref::keyword("BY").to_matchable(),
-                                                        one_of(vec![
-                                                            Sequence::new(vec![
-                                                                Ref::keyword("RANDOM")
-                                                                    .to_matchable(),
-                                                                Ref::keyword("PASSWORD")
-                                                                    .to_matchable(),
-                                                            ])
-                                                            .to_matchable(),
-                                                            Ref::new("QuotedLiteralSegment")
-                                                                .to_matchable(),
-                                                        ])
-                                                        .to_matchable(),
-                                                    ])
-                                                    .to_matchable(),
-                                                    Sequence::new(vec![
-                                                        Ref::keyword("WITH").to_matchable(),
-                                                        Ref::new("ObjectReferenceSegment")
-                                                            .to_matchable(),
-                                                        Ref::keyword("AS").to_matchable(),
-                                                        Ref::new("QuotedLiteralSegment")
-                                                            .to_matchable(),
-                                                    ])
-                                                    .to_matchable(),
-                                                ])
-                                                .to_matchable(),
-                                            ])
-                                            .to_matchable(),
-                                        ])
-                                        .to_matchable(),
-                                    ])
-                                    .config(|this| this.optional())
-                                    .to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .config(|this| this.delimiter(Ref::keyword("AND")))
+                authentication_grammar()
+                    .config(|this| this.optional())
                     .to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    ]);
+    items.extend(account_options());
+    Sequence::new(items).to_matchable()
+}
+
+/// Build the `ALTER USER` grammar.
+/// https://dev.mysql.com/doc/refman/8.4/en/alter-user.html
+fn alter_user_grammar() -> Matchable {
+    let mut items = vec![
+        keywords("ALTER USER"),
+        Ref::new("IfExistsGrammar").optional().to_matchable(),
+        Delimited::new(vec![
+            Sequence::new(vec![
+                one_of(vec![
+                    Ref::new("UserFunctionReferenceSegment").to_matchable(),
+                    Ref::new("RoleReferenceSegment").to_matchable(),
+                ])
+                .to_matchable(),
+                one_of(vec![
+                    Sequence::new(vec![
+                        authentication_grammar().to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("REPLACE").to_matchable(),
+                            Ref::new("QuotedLiteralSegment").to_matchable(),
+                        ])
+                        .config(|this| this.optional())
+                        .to_matchable(),
+                        Sequence::new(vec![keywords("RETAIN CURRENT PASSWORD")])
+                            .config(|this| this.optional())
+                            .to_matchable(),
+                    ])
+                    .to_matchable(),
+                    keywords("DISCARD OLD PASSWORD"),
                 ])
                 .config(|this| this.optional())
                 .to_matchable(),
@@ -5944,62 +5840,30 @@ pub(crate) fn create_user_grammar(allow_or_replace: bool) -> Matchable {
             .to_matchable(),
         ])
         .to_matchable(),
+    ];
+    items.extend(account_options());
+    Sequence::new(items).to_matchable()
+}
+
+/// The options that follow the accounts in `CREATE USER` and `ALTER USER`.
+fn account_options() -> Vec<Matchable> {
+    vec![
         Sequence::new(vec![
             Ref::keyword("DEFAULT").to_matchable(),
             Ref::keyword("ROLE").to_matchable(),
-            Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()]).to_matchable(),
-        ])
-        .config(|this| this.optional())
-        .to_matchable(),
-        Sequence::new(vec![
-            Ref::keyword("REQUIRE").to_matchable(),
             one_of(vec![
-                Ref::keyword("NONE").to_matchable(),
-                Delimited::new(vec![
-                    one_of(vec![
-                        Ref::keyword("SSL").to_matchable(),
-                        Ref::keyword("X509").to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("CIPHER").to_matchable(),
-                            Ref::new("QuotedLiteralSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("ISSUER").to_matchable(),
-                            Ref::new("QuotedLiteralSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("SUBJECT").to_matchable(),
-                            Ref::new("QuotedLiteralSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
+                any_keyword("ALL NONE").to_matchable(),
+                Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()])
                     .to_matchable(),
-                ])
-                .config(|this| this.delimiter(Ref::keyword("AND")))
-                .to_matchable(),
             ])
             .to_matchable(),
         ])
         .config(|this| this.optional())
         .to_matchable(),
+        require_grammar(),
         Sequence::new(vec![
             Ref::keyword("WITH").to_matchable(),
-            AnyNumberOf::new(vec![
-                Sequence::new(vec![
-                    one_of(vec![
-                        Ref::keyword("MAX_QUERIES_PER_HOUR").to_matchable(),
-                        Ref::keyword("MAX_UPDATES_PER_HOUR").to_matchable(),
-                        Ref::keyword("MAX_CONNECTIONS_PER_HOUR").to_matchable(),
-                        Ref::keyword("MAX_USER_CONNECTIONS").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Ref::new("NumericLiteralSegment").to_matchable(),
-                ])
-                .to_matchable(),
-            ])
-            .to_matchable(),
+            AnyNumberOf::new(vec![resource_limit_grammar()]).to_matchable(),
         ])
         .config(|this| this.optional())
         .to_matchable(),
@@ -6072,14 +5936,9 @@ pub(crate) fn create_user_grammar(allow_or_replace: bool) -> Matchable {
                 .to_matchable(),
             ])
             .to_matchable(),
-        ])
-        .config(|this| this.optional())
-        .to_matchable(),
-        Sequence::new(vec![
-            Ref::keyword("ACCOUNT").to_matchable(),
-            one_of(vec![
-                Ref::keyword("UNLOCK").to_matchable(),
-                Ref::keyword("LOCK").to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("ACCOUNT").to_matchable(),
+                any_keyword("UNLOCK LOCK").to_matchable(),
             ])
             .to_matchable(),
         ])
@@ -6095,6 +5954,399 @@ pub(crate) fn create_user_grammar(allow_or_replace: bool) -> Matchable {
         ])
         .config(|this| this.optional())
         .to_matchable(),
-    ]);
-    Sequence::new(items).to_matchable()
+    ]
+}
+
+/// `IDENTIFIED BY ...` and `IDENTIFIED WITH ...`, joined by `AND` for more factors.
+fn authentication_grammar() -> Delimited {
+    Delimited::new(vec![
+        Sequence::new(vec![
+            Ref::keyword("IDENTIFIED").to_matchable(),
+            one_of(vec![
+                identified_by(),
+                Sequence::new(vec![
+                    keywords("BY PASSWORD"),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("WITH").to_matchable(),
+                    authentication_plugin(),
+                    one_of(vec![
+                        identified_by(),
+                        Sequence::new(vec![
+                            Ref::keyword("AS").to_matchable(),
+                            Ref::new("QuotedLiteralSegment").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
+                            keywords("INITIAL AUTHENTICATION IDENTIFIED"),
+                            one_of(vec![
+                                identified_by(),
+                                Sequence::new(vec![
+                                    Ref::keyword("WITH").to_matchable(),
+                                    authentication_plugin(),
+                                    Ref::keyword("AS").to_matchable(),
+                                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                                ])
+                                .to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    ])
+    .config(|this| this.delimiter(Ref::keyword("AND")))
+}
+
+/// `BY {RANDOM PASSWORD | 'password'}`
+fn identified_by() -> Matchable {
+    Sequence::new(vec![
+        Ref::keyword("BY").to_matchable(),
+        one_of(vec![
+            keywords("RANDOM PASSWORD"),
+            Ref::new("QuotedLiteralSegment").to_matchable(),
+        ])
+        .to_matchable(),
+    ])
+    .to_matchable()
+}
+
+fn authentication_plugin() -> Matchable {
+    one_of(vec![
+        Ref::new("ObjectReferenceSegment").to_matchable(),
+        Ref::new("QuotedLiteralSegment").to_matchable(),
+    ])
+    .to_matchable()
+}
+
+fn require_grammar() -> Matchable {
+    Sequence::new(vec![
+        Ref::keyword("REQUIRE").to_matchable(),
+        one_of(vec![
+            Ref::keyword("NONE").to_matchable(),
+            Delimited::new(vec![
+                one_of(vec![
+                    any_keyword("SSL X509").to_matchable(),
+                    Sequence::new(vec![
+                        any_keyword("CIPHER ISSUER SUBJECT").to_matchable(),
+                        Ref::new("QuotedLiteralSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .config(|this| this.delimiter(Ref::keyword("AND")))
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    ])
+    .config(|this| this.optional())
+    .to_matchable()
+}
+
+fn resource_limit_grammar() -> Matchable {
+    Sequence::new(vec![
+        any_keyword(
+            "MAX_QUERIES_PER_HOUR MAX_UPDATES_PER_HOUR MAX_CONNECTIONS_PER_HOUR \
+             MAX_USER_CONNECTIONS",
+        )
+        .to_matchable(),
+        Ref::new("NumericLiteralSegment").to_matchable(),
+    ])
+    .to_matchable()
+}
+
+/// `PROXY ON account` in `GRANT` and `REVOKE`.
+fn proxy_on_account() -> Matchable {
+    Sequence::new(vec![
+        keywords("PROXY ON"),
+        Ref::new("RoleReferenceSegment").to_matchable(),
+    ])
+    .to_matchable()
+}
+
+/// https://dev.mysql.com/doc/refman/8.4/en/privileges-provided.html
+const STATIC_PRIVILEGES: &[&str] = &[
+    "ALTER",
+    "ALTER ROUTINE",
+    "CREATE",
+    "CREATE ROLE",
+    "CREATE ROUTINE",
+    "CREATE TABLESPACE",
+    "CREATE TEMPORARY TABLES",
+    "CREATE USER",
+    "CREATE VIEW",
+    "DELETE",
+    "DROP",
+    "DROP ROLE",
+    "EVENT",
+    "EXECUTE",
+    "FILE",
+    "GRANT OPTION",
+    "INDEX",
+    "INSERT",
+    "LOCK TABLES",
+    "PROCESS",
+    "REFERENCES",
+    "RELOAD",
+    "REPLICATION CLIENT",
+    "REPLICATION SLAVE",
+    "SELECT",
+    "SHOW DATABASES",
+    "SHOW VIEW",
+    "SHUTDOWN",
+    "SUPER",
+    "TRIGGER",
+    "UPDATE",
+    "USAGE",
+];
+
+/// Match the keywords of a space separated phrase, e.g. `SHOW VIEW`.
+fn keywords(phrase: &'static str) -> Matchable {
+    Sequence::new(
+        phrase
+            .split(' ')
+            .map(|keyword| Ref::keyword(keyword).to_matchable())
+            .collect(),
+    )
+    .to_matchable()
+}
+
+/// Match any one of the space separated keywords.
+fn any_keyword(choices: &'static str) -> AnyNumberOf {
+    one_of(
+        choices
+            .split(' ')
+            .map(|keyword| Ref::keyword(keyword).to_matchable())
+            .collect(),
+    )
+}
+
+/// `{FROM | IN} name`
+fn from_or_in(reference: &'static str) -> Sequence {
+    Sequence::new(vec![
+        any_keyword("FROM IN").to_matchable(),
+        Ref::new(reference).to_matchable(),
+    ])
+}
+
+fn show_statement_grammar() -> Matchable {
+    let in_database = || {
+        from_or_in("DatabaseReferenceSegment")
+            .config(|this| this.optional())
+            .to_matchable()
+    };
+    let filter = || {
+        one_of(vec![
+            Sequence::new(vec![
+                Ref::keyword("LIKE").to_matchable(),
+                Ref::new("QuotedLiteralSegment").to_matchable(),
+            ])
+            .to_matchable(),
+            Ref::new("WhereClauseSegment").to_matchable(),
+        ])
+        .config(|this| this.optional())
+        .to_matchable()
+    };
+    let limit = || Ref::new("LimitClauseSegment").optional().to_matchable();
+    let for_channel = || {
+        Sequence::new(vec![
+            keywords("FOR CHANNEL"),
+            Ref::new("QuotedLiteralSegment").to_matchable(),
+        ])
+        .config(|this| this.optional())
+        .to_matchable()
+    };
+    let optional = |choices| {
+        any_keyword(choices)
+            .config(|this| this.optional())
+            .to_matchable()
+    };
+    let show = |items: Vec<Matchable>| Sequence::new(items).to_matchable();
+
+    Sequence::new(vec![
+        Ref::keyword("SHOW").to_matchable(),
+        one_of(vec![
+            show(vec![
+                optional("EXTENDED"),
+                optional("FULL"),
+                Ref::keyword("TABLES").to_matchable(),
+                in_database(),
+                filter(),
+            ]),
+            show(vec![
+                one_of(vec![
+                    keywords("TABLE STATUS"),
+                    keywords("OPEN TABLES"),
+                    keywords("FULL TRIGGERS"),
+                    any_keyword("TRIGGERS EVENTS").to_matchable(),
+                ])
+                .to_matchable(),
+                in_database(),
+                filter(),
+            ]),
+            show(vec![
+                optional("EXTENDED"),
+                optional("FULL"),
+                any_keyword("COLUMNS FIELDS").to_matchable(),
+                from_or_in("TableReferenceSegment").to_matchable(),
+                in_database(),
+                filter(),
+            ]),
+            show(vec![
+                optional("EXTENDED"),
+                any_keyword("INDEX INDEXES KEYS").to_matchable(),
+                from_or_in("TableReferenceSegment").to_matchable(),
+                in_database(),
+                Ref::new("WhereClauseSegment").optional().to_matchable(),
+            ]),
+            show(vec![
+                one_of(vec![
+                    any_keyword("DATABASES SCHEMAS COLLATION").to_matchable(),
+                    charset_grammar(),
+                    show(vec![
+                        optional("GLOBAL SESSION LOCAL"),
+                        any_keyword("STATUS VARIABLES").to_matchable(),
+                    ]),
+                    show(vec![
+                        any_keyword("FUNCTION PROCEDURE").to_matchable(),
+                        Ref::keyword("STATUS").to_matchable(),
+                    ]),
+                ])
+                .to_matchable(),
+                filter(),
+            ]),
+            show(vec![
+                Ref::keyword("CREATE").to_matchable(),
+                one_of(vec![
+                    show(vec![
+                        any_keyword("DATABASE SCHEMA").to_matchable(),
+                        Ref::new("IfNotExistsGrammar").optional().to_matchable(),
+                        Ref::new("DatabaseReferenceSegment").to_matchable(),
+                    ]),
+                    show(vec![
+                        any_keyword("TABLE VIEW").to_matchable(),
+                        Ref::new("TableReferenceSegment").to_matchable(),
+                    ]),
+                    show(vec![
+                        any_keyword("EVENT FUNCTION PROCEDURE TRIGGER").to_matchable(),
+                        Ref::new("ObjectReferenceSegment").to_matchable(),
+                    ]),
+                    show(vec![
+                        Ref::keyword("USER").to_matchable(),
+                        Ref::new("RoleReferenceSegment").to_matchable(),
+                    ]),
+                ])
+                .to_matchable(),
+            ]),
+            show(vec![
+                any_keyword("FUNCTION PROCEDURE").to_matchable(),
+                Ref::keyword("CODE").to_matchable(),
+                Ref::new("ObjectReferenceSegment").to_matchable(),
+            ]),
+            show(vec![
+                Ref::keyword("GRANTS").to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("FOR").to_matchable(),
+                    Ref::new("RoleReferenceSegment").to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("USING").to_matchable(),
+                        Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()])
+                            .to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+            ]),
+            show(vec![
+                Ref::keyword("ENGINE").to_matchable(),
+                one_of(vec![
+                    Ref::keyword("ALL").to_matchable(),
+                    Ref::new("ParameterNameSegment").to_matchable(),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                ])
+                .to_matchable(),
+                any_keyword("STATUS MUTEX LOGS").to_matchable(),
+            ]),
+            show(vec![
+                any_keyword("BINLOG RELAYLOG").to_matchable(),
+                Ref::keyword("EVENTS").to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("IN").to_matchable(),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("FROM").to_matchable(),
+                    Ref::new("NumericLiteralSegment").to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+                limit(),
+                for_channel(),
+            ]),
+            show(vec![
+                any_keyword("REPLICA SLAVE").to_matchable(),
+                Ref::keyword("STATUS").to_matchable(),
+                for_channel(),
+            ]),
+            show(vec![any_keyword("WARNINGS ERRORS").to_matchable(), limit()]),
+            show(vec![
+                Ref::keyword("PROFILE").to_matchable(),
+                Delimited::new(vec![
+                    one_of(vec![
+                        any_keyword("ALL CPU IPC MEMORY SOURCE SWAPS").to_matchable(),
+                        keywords("BLOCK IO"),
+                        keywords("CONTEXT SWITCHES"),
+                        keywords("PAGE FAULTS"),
+                    ])
+                    .to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+                Sequence::new(vec![
+                    keywords("FOR QUERY"),
+                    Ref::new("NumericLiteralSegment").to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+                limit(),
+            ]),
+            show(vec![
+                optional("STORAGE"),
+                Ref::keyword("ENGINES").to_matchable(),
+            ]),
+            show(vec![
+                optional("FULL"),
+                Ref::keyword("PROCESSLIST").to_matchable(),
+            ]),
+            show(vec![
+                any_keyword("BINARY MASTER").to_matchable(),
+                Ref::keyword("LOGS").to_matchable(),
+            ]),
+            show(vec![
+                Ref::keyword("BINARY").to_matchable(),
+                // Not in the keyword list, where it would affect columns named `log`.
+                StringParser::new("LOG", SyntaxKind::Keyword).to_matchable(),
+                Ref::keyword("STATUS").to_matchable(),
+            ]),
+            keywords("MASTER STATUS"),
+            keywords("SLAVE HOSTS"),
+            any_keyword("PLUGINS PRIVILEGES PROFILES REPLICAS").to_matchable(),
+        ])
+        .to_matchable(),
+    ])
+    .to_matchable()
 }
