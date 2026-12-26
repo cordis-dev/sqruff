@@ -1,5 +1,6 @@
 use std::cmp::PartialEq;
 use std::mem::take;
+use std::rc::Rc;
 
 use hashbrown::HashMap;
 use itertools::Itertools;
@@ -16,6 +17,7 @@ use super::reindent::{
 };
 use crate::core::config::FluffConfig;
 use crate::core::rules::LintResult;
+use crate::core::rules::context::RuleContext;
 
 pub struct ReflowSequence<'a, 'b> {
     root_segment: &'b ErasedSegment,
@@ -34,6 +36,15 @@ pub(crate) struct ReflowSequenceIndex {
 }
 
 impl ReflowSequenceIndex {
+    /// The index of the whole file, built once per rule pass.
+    pub(crate) fn for_pass(context: &RuleContext) -> Rc<Self> {
+        context.try_get::<Rc<Self>>().unwrap_or_else(|| {
+            let index = Rc::new(Self::from_root(&context.parent_stack[0]));
+            context.set(index.clone());
+            index
+        })
+    }
+
     pub(crate) fn from_root(root: &ErasedSegment) -> Self {
         let raws_with_stack = root.raw_segments_with_ancestors();
         let depth_map = DepthMap::from_raws_with_stack(&raws_with_stack);
@@ -592,6 +603,41 @@ pub enum Filter {
     All,
     Inline,
     Newline,
+}
+
+/// Checks that every `eval` of a pass shares one index, and that the index is
+/// released with the pass: each file and each autofix pass gets a new context.
+#[cfg(test)]
+pub(crate) fn assert_one_index_per_pass(
+    rule: &impl crate::core::rules::Rule,
+    sql: &str,
+    evals: usize,
+    results_per_eval: usize,
+) {
+    use sqruff_lib_core::parser::segments::Tables;
+
+    use crate::core::rules::crawlers::BaseCrawler;
+    use crate::core::test_functions::{fresh_ansi_dialect, parse_ansi_string};
+
+    let root = parse_ansi_string(sql);
+    let tables = Tables::default();
+    let dialect = fresh_ansi_dialect();
+    let config = FluffConfig::default();
+    let mut context = RuleContext::new(&tables, &dialect, &config, root);
+    let mut indexes = Vec::new();
+
+    rule.crawl_behaviour().crawl(&mut context, &mut |context| {
+        assert_eq!(rule.eval(context).len(), results_per_eval);
+        indexes.push(context.try_get::<Rc<ReflowSequenceIndex>>().unwrap());
+    });
+
+    assert_eq!(indexes.len(), evals);
+    assert!(indexes.iter().all(|index| Rc::ptr_eq(index, &indexes[0])));
+
+    let weak = Rc::downgrade(&indexes[0]);
+    drop(indexes);
+    drop(context);
+    assert!(weak.upgrade().is_none());
 }
 
 #[cfg(test)]

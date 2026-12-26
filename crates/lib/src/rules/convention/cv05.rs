@@ -2,14 +2,13 @@ use std::borrow::Cow;
 
 use hashbrown::HashMap;
 use sqruff_lib_core::dialects::syntax::{SyntaxKind, SyntaxSet};
-use sqruff_lib_core::parser::segments::{ErasedSegment, SegmentBuilder};
-use sqruff_lib_core::utils::functional::segments::Segments;
+use sqruff_lib_core::parser::segments::SegmentBuilder;
 
 use crate::core::config::Value;
 use crate::core::rules::context::RuleContext;
 use crate::core::rules::crawlers::{Crawler, SegmentSeekerCrawler};
 use crate::core::rules::{Erased, ErasedRule, LintResult, Rule, RuleGroups};
-use crate::utils::reflow::sequence::{Filter, ReflowSequence, TargetSide};
+use crate::utils::reflow::sequence::{Filter, ReflowSequence, ReflowSequenceIndex, TargetSide};
 
 #[derive(Debug)]
 enum CorrectionListItem {
@@ -128,20 +127,17 @@ WHERE a IS NULL
             return Vec::new();
         }
 
-        let segment = context.parent_stack.last().unwrap().segments().to_vec();
-
-        let siblings = Segments::from_vec(segment, None);
-        let after_op_list = siblings.after(&context.segment);
-
-        let next_code = after_op_list.find_first_where(|sp: &ErasedSegment| sp.is_code());
-
-        if !next_code.all_match(|it| it.is_type(SyntaxKind::NullLiteral)) {
+        let siblings = context.parent_stack.last().unwrap().segments();
+        let Some(next_code) = siblings[context.segment_idx + 1..]
+            .iter()
+            .find(|segment| segment.is_code())
+            .filter(|segment| segment.is_type(SyntaxKind::NullLiteral))
+        else {
             return Vec::new();
-        }
+        };
 
-        let sub_seg = next_code.get(0, None);
         let edit = create_base_is_null_sequence(
-            sub_seg.as_ref().unwrap().raw().starts_with('N'),
+            next_code.raw().starts_with('N'),
             context.segment.raw().as_str().into(),
         );
 
@@ -158,11 +154,12 @@ WHERE a IS NULL
             };
         }
 
-        let fixes = ReflowSequence::from_around_target(
+        let fixes = ReflowSequence::from_around_target_with_index(
             &context.segment,
             &context.parent_stack[0],
             TargetSide::Both,
             context.config,
+            &ReflowSequenceIndex::for_pass(context),
         )
         .replace(context.segment.clone(), &seg)
         .respace(context.tables, false, Filter::All)
@@ -179,5 +176,18 @@ WHERE a IS NULL
     fn crawl_behaviour(&self) -> Crawler {
         SegmentSeekerCrawler::new(const { SyntaxSet::new(&[SyntaxKind::ComparisonOperator]) })
             .into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RuleCV05;
+    use crate::utils::reflow::sequence::assert_one_index_per_pass;
+
+    #[test]
+    fn long_condition_reuses_one_index_per_pass() {
+        let conditions = vec!["a = NULL"; 200].join(" OR ");
+        let sql = format!("SELECT a FROM t WHERE {conditions}");
+        assert_one_index_per_pass(&RuleCV05, &sql, 200, 1);
     }
 }

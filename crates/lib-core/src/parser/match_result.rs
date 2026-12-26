@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::cmp::Ordering;
 
 use nohash_hasher::IntMap;
@@ -78,38 +77,39 @@ impl MatchResult {
                 .sum::<usize>()
     }
 
-    pub(crate) fn append<'a>(self, other: impl Into<Cow<'a, MatchResult>>) -> Self {
-        let other = other.into();
-        let mut insert_segments = Vec::new();
+    /// Turns a wrapped match into the only child of an unwrapped one.
+    fn into_unwrapped(self) -> Self {
+        if self.matched.is_none() {
+            return self;
+        }
 
+        Self {
+            span: self.span,
+            child_matches: vec![self],
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn append(self, mut other: MatchResult) -> Self {
         if self.is_empty() {
-            return other.into_owned();
+            return other;
         }
 
         if other.is_empty() {
             return self;
         }
 
-        let new_span = Span {
-            start: self.span.start,
-            end: other.span.end,
-        };
-        let mut child_matches = Vec::new();
-        for mut matched in [self, other.into_owned()] {
-            if matched.matched.is_some() {
-                child_matches.push(matched);
-            } else {
-                insert_segments.append(&mut matched.insert_segments);
-                child_matches.append(&mut matched.child_matches);
-            }
+        // Extending in place keeps long lists linear: a rebuild copies every earlier child.
+        let mut appended = self.into_unwrapped();
+        appended.span.end = other.span.end;
+        if other.matched.is_some() {
+            appended.child_matches.push(other);
+        } else {
+            appended.insert_segments.append(&mut other.insert_segments);
+            appended.child_matches.append(&mut other.child_matches);
         }
 
-        MatchResult {
-            span: new_span,
-            insert_segments,
-            child_matches,
-            ..Default::default()
-        }
+        appended
     }
 
     pub(crate) fn wrap(self, outer_matched: Matched) -> Self {
@@ -117,20 +117,9 @@ impl MatchResult {
             return self;
         }
 
-        let mut insert_segments = Vec::new();
-        let span = self.span;
-        let child_matches = if self.matched.is_some() {
-            vec![self]
-        } else {
-            insert_segments = self.insert_segments;
-            self.child_matches
-        };
-
         Self {
-            span,
             matched: Some(outer_matched),
-            insert_segments,
-            child_matches,
+            ..self.into_unwrapped()
         }
     }
 
@@ -227,20 +216,43 @@ impl MatchResult {
     }
 }
 
-impl<'a> From<&'a MatchResult> for Cow<'a, MatchResult> {
-    fn from(t: &'a MatchResult) -> Self {
-        Cow::Borrowed(t)
-    }
-}
-
-impl From<MatchResult> for Cow<'_, MatchResult> {
-    fn from(t: MatchResult) -> Self {
-        Cow::Owned(t)
-    }
-}
-
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span {
     pub start: u32,
     pub end: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn keyword(start: u32, end: u32) -> MatchResult {
+        MatchResult::from_span(start, end).wrap(Matched::SyntaxKind(SyntaxKind::Keyword))
+    }
+
+    #[test]
+    fn append_extends_the_list_without_moving_earlier_children() {
+        let mut list = keyword(0, 1).append(keyword(1, 2));
+        list.child_matches.reserve(1);
+        let children = list.child_matches.as_ptr();
+
+        let list = list.append(keyword(2, 3));
+
+        assert_eq!(list.child_matches.as_ptr(), children);
+        assert_eq!(list.child_matches.len(), 3);
+        assert_eq!(list.span, Span { start: 0, end: 3 });
+        assert!(list.matched.is_none());
+    }
+
+    #[test]
+    fn append_flattens_an_unwrapped_match() {
+        let mut other = keyword(1, 2).append(keyword(2, 3));
+        other.insert_segments.push((3, SyntaxKind::Dedent));
+
+        let list = keyword(0, 1).append(other);
+
+        assert_eq!(list.child_matches.len(), 3);
+        assert_eq!(list.insert_segments, [(3, SyntaxKind::Dedent)]);
+        assert_eq!(list.span, Span { start: 0, end: 3 });
+    }
 }
