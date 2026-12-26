@@ -71,6 +71,8 @@ pub fn raw_dialect() -> Dialect {
         .update_keywords_set_from_multiline_string("unreserved_keywords", ANSI_UNRESERVED_KEYWORDS);
     ansi_dialect
         .update_keywords_set_from_multiline_string("reserved_keywords", ANSI_RESERVED_KEYWORDS);
+    // Many dialects replace these sets, but keep the grammars that use the words.
+    ansi_dialect.add_keyword_set_parsers();
 
     // Bracket pairs (a set of tuples).
     // (name, startref, endref, persists)

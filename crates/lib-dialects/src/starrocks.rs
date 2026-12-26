@@ -44,6 +44,7 @@ pub fn raw_dialect() -> Dialect {
             starrocks.sets_mut("reserved_keywords").insert(kw);
         }
     }
+    starrocks.add_parser_keywords(["BITMAP"]);
 
     starrocks.sets_mut("engine_types").extend([
         "OLAP",

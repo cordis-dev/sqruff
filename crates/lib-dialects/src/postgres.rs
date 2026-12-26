@@ -618,6 +618,8 @@ pub fn raw_dialect() -> Dialect {
         .sets_mut("unreserved_keywords")
         .extend(["SOURCE", "TARGET"]);
     postgres.add_parser_keywords(["TAG"]);
+    // Redshift replaces the keyword sets, but keeps the grammars that use them.
+    postgres.add_keyword_set_parsers();
 
     postgres.replace_grammar(
         "UnknownLiteralSegment",

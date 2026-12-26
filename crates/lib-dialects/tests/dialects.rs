@@ -109,119 +109,19 @@ fn dialect_for_fixture_dir(
     kind_to_dialect(&dialect_kind, config.as_ref())
 }
 
-fn known_missing_references(dialect: DialectKind) -> &'static [&'static str] {
-    match dialect {
-        DialectKind::Bigquery => &[
-            "ACTION",
-            "BEFORE",
-            "CATALOG",
-            "CONSTRUCTOR",
-            "DEFERRABLE",
-            "DEFERRED",
-            "EACH",
-            "FORMATS",
-            "FUNCTIONS",
-            "INITIALLY",
-            "INSTANCE",
-            "INSTEAD",
-            "METHOD",
-            "OLD",
-            "POLICIES",
-            "PROCEDURES",
-            "REFERENCING",
-            "ROUTINES",
-            "SEQUENCES",
-            "SPECIFIC",
-            "STAGES",
-            "STATEMENT",
-            "STATIC",
-            "STREAMS",
-            "TABLES",
-            "TASKS",
-            "VIEWS",
-        ],
-        DialectKind::Duckdb | DialectKind::Greenplum | DialectKind::Postgres => &["EXECUTION"],
-        DialectKind::Oracle => &[
-            "AUTHENTICATION",
-            "EXCEPTIONS",
-            "METADATA",
-            "RETENTION",
-            "SETTINGS",
-            "STEP",
-            "UNUSED",
-        ],
-        DialectKind::Redshift => &[
-            "ALLOW_CONNECTIONS",
-            "COMMUTATOR",
-            "CORRELATION",
-            "DEPENDENCIES",
-            "FORMATS",
-            "HASHES",
-            "ICU",
-            "IS_TEMPLATE",
-            "LC_COLLATE",
-            "LC_CTYPE",
-            "LEFTARG",
-            "LIBC",
-            "LOCALE",
-            "MCV",
-            "MERGES",
-            "NDISTINCT",
-            "NEGATOR",
-            "PERMISSIVE",
-            "POLICIES",
-            "PROVIDER",
-            "RESTRICTIVE",
-            "RIGHTARG",
-            "SKIP_LOCKED",
-            "SUMMARY",
-            "TIMING",
-            "WAL",
-        ],
-        DialectKind::Snowflake => &[
-            "ASSIGNMENT",
-            "CONSTRUCTOR",
-            "EACH",
-            "INSTANCE",
-            "INSTEAD",
-            "METHOD",
-            "NEW",
-            "OLD",
-            "REFERENCING",
-            "SPECIFIC",
-            "STATIC",
-        ],
-        DialectKind::Sqlite => &["BINDING", "DATA", "MATCHED", "SCHEMA"],
-        DialectKind::Starrocks => &["BITMAP"],
-        DialectKind::Trino => &["BINDING", "LANGUAGE", "RETURNS"],
-        _ => &[],
-    }
-}
-
-fn validate_dialect_reference_baseline(arg_dialect: Option<DialectKind>) {
+fn assert_no_missing_references(arg_dialect: Option<DialectKind>) {
     for dialect_kind in
         DialectKind::iter().filter(|dialect| arg_dialect.is_none_or(|arg| arg == *dialect))
     {
         let Some(dialect) = kind_to_dialect(&dialect_kind, None) else {
             continue;
         };
-        let actual = dialect
-            .validation_errors()
-            .into_iter()
-            .map(|error| error.missing_reference().to_string())
-            .collect::<HashSet<_>>();
-        let expected = known_missing_references(dialect_kind)
-            .iter()
-            .map(|reference| reference.to_string())
-            .collect::<HashSet<_>>();
-
-        let unexpected = actual.difference(&expected).sorted().collect_vec();
-        let stale = expected.difference(&actual).sorted().collect_vec();
+        let errors = dialect.validation_errors();
         assert!(
-            unexpected.is_empty() && stale.is_empty(),
-            "Dialect {} reference baseline changed. New missing references: {unexpected:?}. \
-             Fixed references to remove from known_missing_references: {stale:?}",
+            errors.is_empty(),
+            "Dialect {} panics on SQL that reaches these missing references:\n{}",
             dialect_kind.as_ref(),
+            errors.iter().join("\n"),
         );
     }
 }
@@ -234,7 +134,7 @@ fn dialects() {
             .unwrap_or_else(|_| panic!("unknown dialect in SQRUFF_TEST_DIALECT: {dialect}"))
     });
 
-    validate_dialect_reference_baseline(arg_dialect);
+    assert_no_missing_references(arg_dialect);
 
     let dialects = DialectKind::iter()
         .filter(|dialect| arg_dialect.is_none() || &arg_dialect.unwrap() == dialect)

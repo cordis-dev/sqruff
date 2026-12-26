@@ -138,16 +138,7 @@ pub fn raw_dialect() -> Dialect {
     let mut dialect = ansi::raw_dialect();
     dialect.name = DialectKind::Tsql;
 
-    // SQLFluff keeps the keyword parsers inherited from ANSI even after it
-    // replaces the classification sets below. Materialize the equivalent
-    // parser references before clearing those sets in sqruff.
-    let keyword_references = dialect
-        .sets("reserved_keywords")
-        .into_iter()
-        .chain(dialect.sets("unreserved_keywords"))
-        .chain(tsql_keywords::tsql_additional_parser_keywords())
-        .collect_vec();
-    dialect.add_parser_keywords(keyword_references);
+    dialect.add_parser_keywords(tsql_keywords::tsql_additional_parser_keywords());
 
     // T-SQL has its own complete keyword classification. In particular,
     // future-reserved words are legal as unquoted identifiers today.

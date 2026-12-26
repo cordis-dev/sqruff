@@ -51,12 +51,18 @@ pub fn raw_dialect() -> Dialect {
         .sets_mut("unreserved_keywords")
         .retain(|keyword| !reserved_keywords.contains(keyword));
     oracle.add_parser_keywords([
+        "AUTHENTICATION",
         "AUTOMATIC",
+        "EXCEPTIONS",
         "HASH",
         "LIST",
+        "METADATA",
         "PARTITIONS",
         "REFERENCE",
+        "RETENTION",
+        "SETTINGS",
         "SUBPARTITIONS",
+        "UNUSED",
     ]);
 
     oracle.sets_mut("bare_functions").clear();
@@ -687,7 +693,7 @@ pub fn raw_dialect() -> Dialect {
                 Ref::new("IterationBoundsGrammar").to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("BY").to_matchable(),
-                    Ref::keyword("STEP").to_matchable(),
+                    Ref::new("ExpressionSegment").to_matchable(),
                 ])
                 .config(|config| {
                     config.optional();

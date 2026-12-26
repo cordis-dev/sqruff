@@ -446,6 +446,14 @@ impl Dialect {
         }
         self.library = library;
 
+        self.add_keyword_set_parsers();
+
+        self.lexer = Some(Lexer::from(&*self));
+    }
+
+    /// Let grammars match the words in the keyword sets as keywords. A dialect that replaces these
+    /// sets later still inherits the parsers.
+    pub fn add_keyword_set_parsers(&mut self) {
         for keyword_set in [
             "unreserved_keywords",
             "reserved_keywords",
@@ -464,8 +472,6 @@ impl Dialect {
                 }
             }
         }
-
-        self.lexer = Some(Lexer::from(&*self));
     }
 
     pub fn lexer(&self) -> &Lexer {

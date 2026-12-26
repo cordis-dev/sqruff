@@ -1,0 +1,116 @@
+file:
+- oracle_batch:
+  - statement:
+    - oracle_begin_end_block:
+      - oracle_declare_segment:
+        - keyword: DECLARE
+        - naked_identifier: step
+        - data_type:
+          - data_type_identifier: PLS_INTEGER
+        - oracle_assignment_operator: :=
+        - expression:
+          - numeric_literal: '5'
+        - statement_terminator: ;
+      - keyword: BEGIN
+      - statement:
+        - for_loop_statement:
+          - keyword: FOR
+          - naked_identifier: i
+          - keyword: IN
+          - numeric_literal: '1'
+          - dot: .
+          - dot: .
+          - numeric_literal: '10'
+          - keyword: BY
+          - expression:
+            - numeric_literal: '2'
+          - oracle_loop_statement:
+            - keyword: LOOP
+            - statement:
+              - function:
+                - oracle_function_name:
+                  - naked_identifier: DBMS_OUTPUT
+                  - dot: .
+                  - function_name_identifier: PUT_LINE
+                - function_contents:
+                  - bracketed:
+                    - start_bracket: (
+                    - expression:
+                      - column_reference:
+                        - naked_identifier: i
+                    - end_bracket: )
+            - statement_terminator: ;
+            - keyword: END
+            - keyword: LOOP
+      - statement_terminator: ;
+      - statement:
+        - for_loop_statement:
+          - keyword: FOR
+          - naked_identifier: i
+          - keyword: IN
+          - keyword: REVERSE
+          - numeric_literal: '1'
+          - dot: .
+          - dot: .
+          - numeric_literal: '100'
+          - keyword: BY
+          - expression:
+            - column_reference:
+              - naked_identifier: step
+          - oracle_loop_statement:
+            - keyword: LOOP
+            - statement:
+              - function:
+                - oracle_function_name:
+                  - naked_identifier: DBMS_OUTPUT
+                  - dot: .
+                  - function_name_identifier: PUT_LINE
+                - function_contents:
+                  - bracketed:
+                    - start_bracket: (
+                    - expression:
+                      - column_reference:
+                        - naked_identifier: i
+                    - end_bracket: )
+            - statement_terminator: ;
+            - keyword: END
+            - keyword: LOOP
+      - statement_terminator: ;
+      - statement:
+        - for_loop_statement:
+          - keyword: FOR
+          - naked_identifier: i
+          - keyword: IN
+          - numeric_literal: '1'
+          - dot: .
+          - dot: .
+          - numeric_literal: '100'
+          - keyword: BY
+          - expression:
+            - column_reference:
+              - naked_identifier: step
+            - binary_operator: '*'
+            - numeric_literal: '2'
+          - oracle_loop_statement:
+            - keyword: LOOP
+            - statement:
+              - function:
+                - oracle_function_name:
+                  - naked_identifier: DBMS_OUTPUT
+                  - dot: .
+                  - function_name_identifier: PUT_LINE
+                - function_contents:
+                  - bracketed:
+                    - start_bracket: (
+                    - expression:
+                      - column_reference:
+                        - naked_identifier: i
+                    - end_bracket: )
+            - statement_terminator: ;
+            - keyword: END
+            - keyword: LOOP
+      - statement_terminator: ;
+      - keyword: END
+  - statement_terminator: ;
+  - slash_buffer_executor:
+    - slash: /
