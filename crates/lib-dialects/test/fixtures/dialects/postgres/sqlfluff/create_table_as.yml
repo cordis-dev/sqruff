@@ -480,9 +480,10 @@ file:
     - table_reference:
       - naked_identifier: t1
     - keyword: AS
-    - keyword: TABLE
-    - table_reference:
-      - naked_identifier: t2
+    - table_statement:
+      - keyword: TABLE
+      - table_reference:
+        - naked_identifier: t2
 - statement_terminator: ;
 - statement:
   - create_table_as_statement:

@@ -1,0 +1,44 @@
+file:
+- statement:
+  - set_statement:
+    - keyword: SET
+    - keyword: VARIABLE
+    - naked_identifier: x
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - expression:
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - select_statement:
+            - select_clause:
+              - keyword: SELECT
+              - select_clause_element:
+                - function:
+                  - function_name:
+                    - function_name_identifier: max
+                  - function_contents:
+                    - bracketed:
+                      - start_bracket: (
+                      - expression:
+                        - column_reference:
+                          - naked_identifier: a
+                      - end_bracket: )
+            - from_clause:
+              - keyword: FROM
+              - from_expression:
+                - from_expression_element:
+                  - table_expression:
+                    - table_reference:
+                      - naked_identifier: t
+        - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - set_statement:
+    - keyword: SET
+    - keyword: VARIABLE
+    - naked_identifier: y
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - numeric_literal: '1'
+- statement_terminator: ;

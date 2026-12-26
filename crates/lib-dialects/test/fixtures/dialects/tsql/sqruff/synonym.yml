@@ -1,0 +1,69 @@
+file:
+- batch:
+  - statement:
+    - create_synonym_statement:
+      - keyword: CREATE
+      - keyword: SYNONYM
+      - synonym_reference:
+        - naked_identifier: dbo
+        - dot: .
+        - naked_identifier: s
+      - keyword: FOR
+      - object_reference:
+        - quoted_identifier: '[server]'
+        - dot: .
+        - quoted_identifier: '[db]'
+        - dot: .
+        - quoted_identifier: '[dbo]'
+        - dot: .
+        - quoted_identifier: '[t]'
+  - statement_terminator: ;
+  - statement:
+    - if_then_statement:
+      - keyword: IF
+      - expression:
+        - keyword: EXISTS
+        - bracketed:
+          - start_bracket: (
+          - select_statement:
+            - select_clause:
+              - keyword: SELECT
+              - select_clause_element:
+                - integer_literal: '1'
+            - from_clause:
+              - keyword: FROM
+              - from_expression:
+                - from_expression_element:
+                  - table_expression:
+                    - table_reference:
+                      - object_reference:
+                        - naked_identifier: sys
+                        - dot: .
+                        - naked_identifier: synonyms
+          - end_bracket: )
+      - statement:
+        - begin_end_block:
+          - keyword: BEGIN
+          - statement:
+            - drop_synonym_statement:
+              - keyword: DROP
+              - keyword: SYNONYM
+              - synonym_reference:
+                - naked_identifier: dbo
+                - dot: .
+                - naked_identifier: s
+          - keyword: END
+  - go_statement:
+    - keyword: GO
+- batch:
+  - statement:
+    - drop_synonym_statement:
+      - keyword: DROP
+      - keyword: SYNONYM
+      - keyword: IF
+      - keyword: EXISTS
+      - synonym_reference:
+        - naked_identifier: dbo
+        - dot: .
+        - naked_identifier: s
+  - statement_terminator: ;

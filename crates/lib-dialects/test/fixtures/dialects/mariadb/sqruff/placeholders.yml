@@ -1,0 +1,141 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - wildcard_expression:
+          - wildcard_identifier:
+            - star: '*'
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: users
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: id
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - parameterized_expression:
+          - question_mark: '?'
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: name
+        - keyword: LIKE
+        - function:
+          - function_name:
+            - function_name_identifier: CONCAT
+          - function_contents:
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - quoted_literal: '''%'''
+              - comma: ','
+              - expression:
+                - parameterized_expression:
+                  - question_mark: '?'
+              - comma: ','
+              - expression:
+                - quoted_literal: '''%'''
+              - end_bracket: )
+    - orderby_clause:
+      - keyword: ORDER
+      - keyword: BY
+      - column_reference:
+        - naked_identifier: name
+    - limit_clause:
+      - keyword: LIMIT
+      - expression:
+        - parameterized_expression:
+          - question_mark: '?'
+      - comma: ','
+      - expression:
+        - parameterized_expression:
+          - question_mark: '?'
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - wildcard_expression:
+          - wildcard_identifier:
+            - star: '*'
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: users
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: id
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - bind_variable:
+          - bind_colon: ':'
+          - parameter: id
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: role
+        - keyword: IN
+        - bracketed:
+          - start_bracket: (
+          - bind_variable:
+            - bind_colon: ':'
+            - parameter: role
+          - end_bracket: )
+    - limit_clause:
+      - keyword: LIMIT
+      - expression:
+        - parameterized_expression:
+          - question_mark: '?'
+      - keyword: OFFSET
+      - expression:
+        - parameterized_expression:
+          - question_mark: '?'
+- statement_terminator: ;
+- statement:
+  - insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+      - naked_identifier: users
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+        - naked_identifier: id
+      - comma: ','
+      - column_reference:
+        - naked_identifier: name
+      - end_bracket: )
+    - values_clause:
+      - keyword: VALUES
+      - bracketed:
+        - start_bracket: (
+        - parameterized_expression:
+          - question_mark: '?'
+        - comma: ','
+        - parameterized_expression:
+          - question_mark: '?'
+        - end_bracket: )
+      - comma: ','
+      - bracketed:
+        - start_bracket: (
+        - bind_variable:
+          - bind_colon: ':'
+          - parameter: id
+        - comma: ','
+        - bind_variable:
+          - bind_colon: ':'
+          - parameter: name
+        - end_bracket: )
+- statement_terminator: ;

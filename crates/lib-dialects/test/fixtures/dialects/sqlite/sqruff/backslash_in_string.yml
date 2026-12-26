@@ -1,0 +1,44 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - function:
+          - function_name:
+            - function_name_identifier: replace
+          - function_contents:
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - column_reference:
+                  - naked_identifier: path
+              - comma: ','
+              - expression:
+                - quoted_literal: '''/'''
+              - comma: ','
+              - expression:
+                - quoted_literal: '''\'''
+              - end_bracket: )
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: files
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: path
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: '''\'''
+        - binary_operator: OR
+        - column_reference:
+          - naked_identifier: name
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: '''it''''s'''
+- statement_terminator: ;

@@ -1,0 +1,38 @@
+file:
+- batch:
+  - statement:
+    - checkpoint_statement:
+      - keyword: CHECKPOINT
+  - statement_terminator: ;
+  - statement:
+    - backup_statement:
+      - keyword: BACKUP
+      - keyword: DATABASE
+      - database_reference:
+        - naked_identifier: d
+      - keyword: TO
+      - keyword: DISK
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_literal: '''x.bak'''
+      - keyword: WITH
+      - property_name_identifier: INIT
+  - statement_terminator: ;
+  - statement:
+    - bulk_insert_statement:
+      - keyword: BULK
+      - keyword: INSERT
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: FROM
+      - quoted_literal: '''x.csv'''
+      - keyword: WITH
+      - bracketed:
+        - start_bracket: (
+        - property_name_identifier: FIELDTERMINATOR
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: ''','''
+        - end_bracket: )
+  - statement_terminator: ;

@@ -23,7 +23,7 @@ use sqruff_lib_core::parser::segments::generator::SegmentGenerator;
 use sqruff_lib_core::parser::segments::meta::MetaSegment;
 use sqruff_lib_core::parser::types::ParseMode;
 
-use crate::{ansi, tsql_keywords};
+use crate::{ansi, tsql_keywords, tsql_statements};
 use sqruff_lib_core::dialects::init::DialectConfig;
 use sqruff_lib_core::value::Value;
 
@@ -147,14 +147,7 @@ pub fn raw_dialect() -> Dialect {
         .chain(dialect.sets("unreserved_keywords"))
         .chain(tsql_keywords::tsql_additional_parser_keywords())
         .collect_vec();
-    dialect.add(keyword_references.into_iter().map(|keyword| {
-        (
-            keyword.into(),
-            StringParser::new(keyword, SyntaxKind::Keyword)
-                .to_matchable()
-                .into(),
-        )
-    }));
+    dialect.add_parser_keywords(keyword_references);
 
     // T-SQL has its own complete keyword classification. In particular,
     // future-reserved words are legal as unquoted identifiers today.
@@ -1447,23 +1440,15 @@ pub fn raw_dialect() -> Dialect {
 
     // Override identifier handling for T-SQL. The first character must be a
     // letter or underscore; subsequent characters may also include @, $, and #.
+    let reserved_words = dialect.sets("reserved_keywords").iter().join("|");
     dialect.add([
         (
             "NakedIdentifierSegment".into(),
-            SegmentGenerator::new(|dialect| {
-                let reserved_keywords = dialect.sets("reserved_keywords");
-                let pattern = reserved_keywords.iter().join("|");
-                let anti_template = format!("^({pattern})$");
-
-                RegexParser::new(
-                    r"[A-Za-z_\p{L}][A-Za-z0-9_@$#\p{L}]*",
-                    SyntaxKind::NakedIdentifier,
-                )
-                .anti_template(&anti_template)
+            RegexParser::new(r"[\p{L}_][\p{L}0-9_@$#]*", SyntaxKind::NakedIdentifier)
+                .anti_template(&format!("^({reserved_words})$"))
                 .casefold(CaseFold::Upper)
                 .to_matchable()
-            })
-            .into(),
+                .into(),
         ),
         (
             "HashIdentifierSegment".into(),
@@ -2103,6 +2088,15 @@ pub fn raw_dialect() -> Dialect {
     dialect.add([(
         "RaiserrorStatementSegment".into(),
         NodeMatcher::new(SyntaxKind::RaiserrorStatement, |_| {
+            let severity_or_state = || {
+                one_of(vec![
+                    Ref::new("NumericLiteralSegment").to_matchable(),
+                    Ref::new("QualifiedNumericLiteralSegment").to_matchable(),
+                    Ref::new("ParameterNameSegment").to_matchable(),
+                ])
+                .to_matchable()
+            };
+
             Sequence::new(vec![
                 Ref::keyword("RAISERROR").to_matchable(),
                 Bracketed::new(vec![
@@ -2114,9 +2108,9 @@ pub fn raw_dialect() -> Dialect {
                         ])
                         .to_matchable(),
                         Ref::new("CommaSegment").to_matchable(),
-                        Ref::new("NumericLiteralSegment").to_matchable(),
+                        severity_or_state(),
                         Ref::new("CommaSegment").to_matchable(),
-                        Ref::new("NumericLiteralSegment").to_matchable(),
+                        severity_or_state(),
                         AnyNumberOf::new(vec![
                             Sequence::new(vec![
                                 Ref::new("CommaSegment").to_matchable(),
@@ -2424,6 +2418,7 @@ pub fn raw_dialect() -> Dialect {
                     Ref::keyword("START").to_matchable(),
                     Sequence::new(vec![
                         Ref::keyword("BEGIN").to_matchable(),
+                        Ref::keyword("DISTRIBUTED").optional().to_matchable(),
                         one_of(vec![
                             Ref::keyword("TRANSACTION").to_matchable(),
                             Ref::keyword("WORK").to_matchable(),
@@ -2448,6 +2443,15 @@ pub fn raw_dialect() -> Dialect {
                 one_of(vec![
                     Ref::new("SingleIdentifierGrammar").to_matchable(),
                     Ref::new("TsqlVariableSegment").to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("WITH").to_matchable(),
+                    Ref::keyword("MARK").to_matchable(),
+                    Ref::new("QuotedLiteralSegmentOptWithN")
+                        .optional()
+                        .to_matchable(),
                 ])
                 .config(|this| this.optional())
                 .to_matchable(),
@@ -2869,32 +2873,33 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .to_matchable(),
                 MetaSegment::indent().to_matchable(),
-                AnyNumberOf::new(vec![
-                    Delimited::new(vec![
+                Delimited::new(vec![
+                    Sequence::new(vec![
                         Sequence::new(vec![
+                            Ref::new("ParameterNameSegment").to_matchable(),
+                            Ref::new("EqualsSegment").to_matchable(),
+                        ])
+                        .config(|this| this.optional())
+                        .to_matchable(),
+                        one_of(vec![
+                            Ref::new("ExpressionSegment").to_matchable(),
                             Sequence::new(vec![
                                 Ref::new("ParameterNameSegment").to_matchable(),
-                                Ref::new("EqualsSegment").to_matchable(),
-                            ])
-                            .config(|this| this.optional())
-                            .to_matchable(),
-                            one_of(vec![
-                                Ref::new("ExpressionSegment").to_matchable(),
-                                Sequence::new(vec![
-                                    Ref::new("ParameterNameSegment").to_matchable(),
-                                    Sequence::new(vec![Ref::keyword("OUTPUT").to_matchable()])
-                                        .config(|this| this.optional())
-                                        .to_matchable(),
+                                one_of(vec![
+                                    Ref::keyword("OUTPUT").to_matchable(),
+                                    Ref::keyword("OUT").to_matchable(),
                                 ])
+                                .config(|this| this.optional())
                                 .to_matchable(),
-                                Ref::keyword("DEFAULT").to_matchable(),
                             ])
                             .to_matchable(),
+                            Ref::keyword("DEFAULT").to_matchable(),
                         ])
                         .to_matchable(),
                     ])
                     .to_matchable(),
                 ])
+                .config(|this| this.optional())
                 .to_matchable(),
                 MetaSegment::dedent().to_matchable(),
                 Sequence::new(vec![
@@ -3193,10 +3198,26 @@ pub fn raw_dialect() -> Dialect {
         (
             "SetClauseSegment".into(),
             NodeMatcher::new(SyntaxKind::SetClause, |_| {
-                Sequence::new(vec![
-                    Ref::new("ColumnReferenceSegment").to_matchable(),
-                    Ref::new("AssignmentOperatorSegment").to_matchable(),
-                    Ref::new("ExpressionSegment").to_matchable(),
+                one_of(vec![
+                    // `@variable = column = expression` sets both.
+                    Sequence::new(vec![
+                        Ref::new("ParameterNameSegment").to_matchable(),
+                        Ref::new("EqualsSegment").to_matchable(),
+                        Ref::new("ColumnReferenceSegment").to_matchable(),
+                        Ref::new("AssignmentOperatorSegment").to_matchable(),
+                        Ref::new("ExpressionSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Sequence::new(vec![
+                        one_of(vec![
+                            Ref::new("ColumnReferenceSegment").to_matchable(),
+                            Ref::new("ParameterNameSegment").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Ref::new("AssignmentOperatorSegment").to_matchable(),
+                        Ref::new("ExpressionSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
                 ])
                 .to_matchable()
             })
@@ -3729,6 +3750,11 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("DropDatabaseStatementSegment").to_matchable(),
             Ref::new("CreateIndexStatementSegment").to_matchable(),
             Ref::new("DropIndexStatementSegment").to_matchable(),
+            Ref::new("CreateSynonymStatementSegment").to_matchable(),
+            Ref::new("DropSynonymStatementSegment").to_matchable(),
+            Ref::new("CreateAssemblyStatementSegment").to_matchable(),
+            Ref::new("DropAssemblyStatementSegment").to_matchable(),
+            Ref::new("KillStatementSegment").to_matchable(),
             Ref::new("CreateViewStatementSegment").to_matchable(),
             Ref::new("OpenQueryDeleteStatementSegment").to_matchable(),
             Ref::new("DeleteStatementSegment").to_matchable(),
@@ -3769,6 +3795,22 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("AlterMasterKeySegment").to_matchable(),
             Ref::new("DropMasterKeySegment").to_matchable(),
             Ref::new("OpenSymmetricKeySegment").to_matchable(),
+            Ref::new("AlterIndexStatementSegment").to_matchable(),
+            Ref::new("CreateStatisticsStatementSegment").to_matchable(),
+            Ref::new("UpdateStatisticsStatementSegment").to_matchable(),
+            Ref::new("DropStatisticsStatementSegment").to_matchable(),
+            Ref::new("CheckpointStatementSegment").to_matchable(),
+            Ref::new("BackupStatementSegment").to_matchable(),
+            Ref::new("BulkInsertStatementSegment").to_matchable(),
+            Ref::new("ToggleTriggerStatementSegment").to_matchable(),
+            Ref::new("AlterLoginStatementSegment").to_matchable(),
+            Ref::new("DropLoginStatementSegment").to_matchable(),
+            Ref::new("AlterServerRoleStatementSegment").to_matchable(),
+            Ref::new("DropServerRoleStatementSegment").to_matchable(),
+            Ref::new("AlterSchemaStatementSegment").to_matchable(),
+            Ref::new("CreateEventSessionStatementSegment").to_matchable(),
+            Ref::new("AlterEventSessionStatementSegment").to_matchable(),
+            Ref::new("DropEventSessionStatementSegment").to_matchable(),
         ])
         .config(|this| this.terminators = vec![Ref::new("DelimiterGrammar").to_matchable()])
         .to_matchable(),
@@ -4431,7 +4473,9 @@ pub fn raw_dialect() -> Dialect {
                             Ref::new("SingleIdentifierGrammar").to_matchable(),
                             Ref::new("DatatypeSegment").to_matchable(),
                             // column_path
-                            Ref::new("QuotedLiteralSegment").optional().to_matchable(),
+                            Ref::new("QuotedLiteralSegmentOptWithN")
+                                .optional()
+                                .to_matchable(),
                             Sequence::new(vec![
                                 Ref::keyword("AS").to_matchable(),
                                 Ref::keyword("JSON").to_matchable(),
@@ -5377,6 +5421,12 @@ pub fn raw_dialect() -> Dialect {
                     Delimited::new(vec![
                         Ref::new("TableLocationClause").to_matchable(),
                         Sequence::new(vec![
+                            Ref::keyword("TYPE").to_matchable(),
+                            Ref::new("EqualsSegment").to_matchable(),
+                            Ref::new("SingleIdentifierGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
                             Ref::keyword("CONNECTION_OPTIONS").to_matchable(),
                             Ref::new("EqualsSegment").to_matchable(),
                             AnyNumberOf::new(vec![
@@ -6227,9 +6277,78 @@ pub fn raw_dialect() -> Dialect {
             ])
             .config(|this| this.optional())
             .to_matchable(),
+            Ref::keyword("HASH").optional().to_matchable(),
         ])
         .to_matchable(),
     );
+
+    dialect.add([
+        (
+            "MaskingFunctionGrammar".into(),
+            Sequence::new(vec![
+                Ref::keyword("WITH").to_matchable(),
+                Bracketed::new(vec![
+                    Ref::keyword("FUNCTION").to_matchable(),
+                    Ref::new("EqualsSegment").to_matchable(),
+                    Ref::new("QuotedLiteralSegmentOptWithN").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "KeyConstraintGrammar".into(),
+            one_of(vec![
+                Sequence::new(vec![
+                    Ref::new("PrimaryKeyGrammar").to_matchable(),
+                    Ref::new("BracketedIndexColumnListGrammar").to_matchable(),
+                    Ref::new("IndexStorageGrammar").optional().to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::new("ForeignKeyGrammar").to_matchable(),
+                    Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
+                    Ref::new("ReferencesConstraintGrammar").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "IndexStorageGrammar".into(),
+            Sequence::new(vec![
+                Ref::new("RelationalIndexOptionsSegment")
+                    .optional()
+                    .to_matchable(),
+                Ref::new("OnPartitionOrFilegroupOptionSegment")
+                    .optional()
+                    .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            // Everything after the columns of an index.
+            "IndexTailGrammar".into(),
+            Sequence::new(vec![
+                Sequence::new(vec![
+                    Ref::keyword("INCLUDE").to_matchable(),
+                    Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+                Ref::new("WhereClauseSegment").optional().to_matchable(),
+                Ref::new("IndexStorageGrammar").optional().to_matchable(),
+                Ref::new("FilestreamOnOptionSegment")
+                    .optional()
+                    .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+    ]);
 
     // Extend ColumnConstraintSegment to include T-SQL specific constraints
     dialect.add([(
@@ -6239,7 +6358,43 @@ pub fn raw_dialect() -> Dialect {
                 // A primary or foreign key may have a column list and options.
                 // Keep this before the shorter column-constraint alternative so
                 // the Rust matcher does not stop after PRIMARY KEY CLUSTERED.
-                Ref::new("TableConstraintSegment").to_matchable(),
+                Ref::new("TableConstraintSegment")
+                    .exclude(Sequence::new(vec![
+                        Sequence::new(vec![
+                            Ref::keyword("CONSTRAINT").to_matchable(),
+                            Ref::new("ObjectReferenceSegment").to_matchable(),
+                        ])
+                        .config(|this| this.optional())
+                        .to_matchable(),
+                        Ref::keyword("CHECK").to_matchable(),
+                    ]))
+                    .to_matchable(),
+                Ref::keyword("ROWGUIDCOL").to_matchable(),
+                Ref::keyword("SPARSE").to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("MASKED").to_matchable(),
+                    Ref::new("MaskingFunctionGrammar").to_matchable(),
+                ])
+                .to_matchable(),
+                // The period columns of a temporal or ledger table.
+                Sequence::new(vec![
+                    Ref::keyword("GENERATED").to_matchable(),
+                    Ref::keyword("ALWAYS").to_matchable(),
+                    Ref::keyword("AS").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("ROW").to_matchable(),
+                        Ref::keyword("TRANSACTION_ID").to_matchable(),
+                        Ref::keyword("SEQUENCE_NUMBER").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("START").to_matchable(),
+                        Ref::keyword("END").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Ref::keyword("HIDDEN").optional().to_matchable(),
+                ])
+                .to_matchable(),
                 Sequence::new(vec![
                     Sequence::new(vec![
                         Ref::keyword("CONSTRAINT").to_matchable(),
@@ -6281,7 +6436,11 @@ pub fn raw_dialect() -> Dialect {
                         ])
                         .to_matchable(),
                         // Primary key without a column list.
-                        Ref::new("PrimaryKeyGrammar").to_matchable(),
+                        Sequence::new(vec![
+                            Ref::new("PrimaryKeyGrammar").to_matchable(),
+                            Ref::new("IndexStorageGrammar").optional().to_matchable(),
+                        ])
+                        .to_matchable(),
                         Ref::new("IdentityConstraintGrammar").to_matchable(), // T-SQL IDENTITY
                         Ref::new("AutoIncrementGrammar").to_matchable(), // Keep ANSI AUTO_INCREMENT
                         // Foreign key without a column list.
@@ -6418,19 +6577,11 @@ pub fn raw_dialect() -> Dialect {
                 Sequence::new(vec![
                     Ref::keyword("UNIQUE").to_matchable(),
                     Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
+                    Ref::new("IndexStorageGrammar").optional().to_matchable(),
                 ])
                 .to_matchable(),
-                Sequence::new(vec![
-                    Ref::new("PrimaryKeyGrammar").to_matchable(),
-                    Ref::new("BracketedIndexColumnListGrammar").to_matchable(),
-                ])
-                .to_matchable(),
-                Sequence::new(vec![
-                    Ref::new("ForeignKeyGrammar").to_matchable(),
-                    Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
-                    Ref::new("ReferencesConstraintGrammar").to_matchable(),
-                ])
-                .to_matchable(),
+                Ref::new("KeyConstraintGrammar").to_matchable(),
+                Ref::new("CheckConstraintGrammar").to_matchable(),
             ])
             .to_matchable(),
         ])
@@ -6486,6 +6637,15 @@ pub fn raw_dialect() -> Dialect {
             ])
             .to_matchable(),
             Sequence::new(vec![
+                Ref::keyword("SET").to_matchable(),
+                Bracketed::new(vec![
+                    Delimited::new(vec![Ref::new("TableOptionGrammar").to_matchable()])
+                        .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+            Sequence::new(vec![
                 Ref::keyword("REBUILD").to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("PARTITION").to_matchable(),
@@ -6533,21 +6693,7 @@ pub fn raw_dialect() -> Dialect {
                 .to_matchable(),
             ])
             .to_matchable(),
-            Sequence::new(vec![
-                one_of(vec![
-                    Ref::keyword("ENABLE").to_matchable(),
-                    Ref::keyword("DISABLE").to_matchable(),
-                ])
-                .to_matchable(),
-                Ref::keyword("TRIGGER").to_matchable(),
-                one_of(vec![
-                    Ref::keyword("ALL").to_matchable(),
-                    Delimited::new(vec![Ref::new("TriggerReferenceSegment").to_matchable()])
-                        .to_matchable(),
-                ])
-                .to_matchable(),
-            ])
-            .to_matchable(),
+            Ref::new("ToggleTriggerGrammar").to_matchable(),
             Sequence::new(vec![
                 one_of(vec![
                     Ref::keyword("ADD").to_matchable(),
@@ -6572,11 +6718,63 @@ pub fn raw_dialect() -> Dialect {
             ])
             .to_matchable(),
             Sequence::new(vec![
+                Ref::keyword("ALTER").to_matchable(),
+                Ref::keyword("COLUMN").to_matchable(),
+                one_of(vec![
+                    Sequence::new(vec![
+                        Ref::new("ColumnReferenceSegment").to_matchable(),
+                        one_of(vec![
+                            Ref::keyword("ADD").to_matchable(),
+                            Ref::keyword("DROP").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        one_of(vec![
+                            Ref::keyword("ROWGUIDCOL").to_matchable(),
+                            Ref::keyword("PERSISTED").to_matchable(),
+                            Ref::keyword("SPARSE").to_matchable(),
+                            Ref::keyword("HIDDEN").to_matchable(),
+                            Sequence::new(vec![
+                                Ref::keyword("NOT").to_matchable(),
+                                Ref::keyword("FOR").to_matchable(),
+                                Ref::keyword("REPLICATION").to_matchable(),
+                            ])
+                            .to_matchable(),
+                            Sequence::new(vec![
+                                Ref::keyword("MASKED").to_matchable(),
+                                Ref::new("MaskingFunctionGrammar").optional().to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Ref::new("ColumnDefinitionSegment").to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("WITH").to_matchable(),
+                    Bracketed::new(vec![
+                        Ref::keyword("ONLINE").to_matchable(),
+                        Ref::new("EqualsSegment").to_matchable(),
+                        one_of(vec![
+                            Ref::keyword("ON").to_matchable(),
+                            Ref::keyword("OFF").to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+            ])
+            .to_matchable(),
+            Sequence::new(vec![
                 Ref::keyword("ADD").to_matchable(),
                 Delimited::new(vec![
                     one_of(vec![
                         Ref::new("ComputedColumnDefinitionSegment").to_matchable(),
                         Ref::new("ColumnDefinitionSegment").to_matchable(),
+                        Ref::new("TableIndexSegment").to_matchable(),
                         Ref::new("PeriodSegment").to_matchable(),
                     ])
                     .to_matchable(),
@@ -6631,7 +6829,10 @@ pub fn raw_dialect() -> Dialect {
     dialect.replace_grammar(
         "Expression_D_Potential_Select_Statement_Without_Brackets",
         expression_d_without_brackets.copy(
-            Some(vec![Ref::keyword("DEFAULT").to_matchable()]),
+            Some(vec![
+                Ref::keyword("DEFAULT").to_matchable(),
+                Ref::new("GraphMatchGrammar").to_matchable(),
+            ]),
             Some(0),
             None,
             None,
@@ -7134,6 +7335,7 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .to_matchable(),
                 Ref::new("SingleQuotedIdentifierSegment").to_matchable(),
+                Ref::new("QuotedLiteralSegmentWithN").to_matchable(),
             ])
             .to_matchable(),
             MetaSegment::dedent().to_matchable(),
@@ -7288,23 +7490,7 @@ pub fn raw_dialect() -> Dialect {
                     })
                     .to_matchable(),
                     one_of(vec![
-                        Sequence::new(vec![
-                            Ref::new("PrimaryKeyGrammar").to_matchable(),
-                            Ref::new("BracketedIndexColumnListGrammar").to_matchable(),
-                            Ref::new("RelationalIndexOptionsSegment")
-                                .optional()
-                                .to_matchable(),
-                            Ref::new("OnPartitionOrFilegroupOptionSegment")
-                                .optional()
-                                .to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::new("ForeignKeyGrammar").to_matchable(),
-                            Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
-                            Ref::new("ReferencesConstraintGrammar").to_matchable(),
-                        ])
-                        .to_matchable(),
+                        Ref::new("KeyConstraintGrammar").to_matchable(),
                         Ref::new("ConnectionConstraintGrammar")
                             .optional()
                             .to_matchable(),
@@ -7393,6 +7579,7 @@ pub fn raw_dialect() -> Dialect {
                                     one_of(vec![
                                         Ref::keyword("PAD_INDEX").to_matchable(),
                                         Ref::keyword("FILLFACTOR").to_matchable(),
+                                        Ref::keyword("BUCKET_COUNT").to_matchable(),
                                         Ref::keyword("SORT_IN_TEMPDB").to_matchable(),
                                         Ref::keyword("IGNORE_DUP_KEY").to_matchable(),
                                         Ref::keyword("STATISTICS_NORECOMPUTE").to_matchable(),
@@ -7543,6 +7730,7 @@ pub fn raw_dialect() -> Dialect {
                                 this.optional();
                             })
                             .to_matchable(),
+                            Ref::keyword("HASH").optional().to_matchable(),
                             Ref::new("BracketedIndexColumnListGrammar").to_matchable(),
                         ])
                         .to_matchable(),
@@ -7563,24 +7751,7 @@ pub fn raw_dialect() -> Dialect {
                         .to_matchable(),
                     ])
                     .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("INCLUDE").to_matchable(),
-                        Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
-                    ])
-                    .config(|this| {
-                        this.optional();
-                    })
-                    .to_matchable(),
-                    Ref::new("WhereClauseSegment").optional().to_matchable(),
-                    Ref::new("RelationalIndexOptionsSegment")
-                        .optional()
-                        .to_matchable(),
-                    Ref::new("OnPartitionOrFilegroupOptionSegment")
-                        .optional()
-                        .to_matchable(),
-                    Ref::new("FilestreamOnOptionSegment")
-                        .optional()
-                        .to_matchable(),
+                    Ref::new("IndexTailGrammar").optional().to_matchable(),
                 ])
                 .to_matchable()
             })
@@ -7895,6 +8066,60 @@ pub fn raw_dialect() -> Dialect {
         .into(),
     )]);
 
+    dialect.replace_grammar(
+        "CreateIndexStatementSegment",
+        Sequence::new(vec![
+            Ref::keyword("CREATE").to_matchable(),
+            Ref::keyword("UNIQUE").optional().to_matchable(),
+            one_of(vec![
+                Ref::keyword("CLUSTERED").to_matchable(),
+                Ref::keyword("NONCLUSTERED").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+            Ref::keyword("INDEX").to_matchable(),
+            Ref::new("IfNotExistsGrammar").optional().to_matchable(),
+            Ref::new("IndexReferenceSegment").to_matchable(),
+            Ref::keyword("ON").to_matchable(),
+            Ref::new("TableReferenceSegment").to_matchable(),
+            Bracketed::new(vec![
+                Delimited::new(vec![
+                    Ref::new("IndexColumnDefinitionSegment").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+            Ref::new("IndexTailGrammar").optional().to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
+    dialect.replace_grammar(
+        "DropIndexStatementSegment",
+        Sequence::new(vec![
+            Ref::keyword("DROP").to_matchable(),
+            Ref::keyword("INDEX").to_matchable(),
+            Ref::new("IfExistsGrammar").optional().to_matchable(),
+            Delimited::new(vec![
+                Sequence::new(vec![
+                    Ref::new("IndexReferenceSegment").to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("ON").to_matchable(),
+                        Ref::new("TableReferenceSegment").to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                    Ref::new("RelationalIndexOptionsSegment")
+                        .optional()
+                        .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
     // T-SQL CREATE TABLE with Azure Synapse Analytics support
     dialect.replace_grammar(
         "CreateTableStatementSegment",
@@ -7923,11 +8148,24 @@ pub fn raw_dialect() -> Dialect {
                         ])
                         .config(|this| this.optional())
                         .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("ON").to_matchable(),
-                            Ref::new("TableReferenceSegment").to_matchable(),
+                        one_of(vec![
+                            Sequence::new(vec![
+                                Ref::keyword("ON").to_matchable(),
+                                Ref::new("TableReferenceSegment").to_matchable(),
+                            ])
+                            .to_matchable(),
+                            Ref::new("PartitionSchemeClause").to_matchable(),
                         ])
                         .config(|this| this.optional())
+                        .to_matchable(),
+                        AnyNumberOf::new(vec![
+                            Sequence::new(vec![
+                                Ref::keyword("TEXTIMAGE_ON").to_matchable(),
+                                Ref::new("FilegroupNameSegment").to_matchable(),
+                            ])
+                            .to_matchable(),
+                            Ref::new("FilestreamOnOptionSegment").to_matchable(),
+                        ])
                         .to_matchable(),
                         // Azure Synapse table options
                         Sequence::new(vec![
@@ -8691,34 +8929,32 @@ pub fn raw_dialect() -> Dialect {
             .into(),
         ),
         (
+            "AlterRoleActionGrammar".into(),
+            one_of(vec![
+                Sequence::new(vec![
+                    ansi::any_keywords(&["ADD MEMBER", "DROP MEMBER"]),
+                    Ref::new("RoleReferenceSegment").to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("WITH").to_matchable(),
+                    Ref::keyword("NAME").to_matchable(),
+                    Ref::new("EqualsSegment").to_matchable(),
+                    Ref::new("RoleReferenceSegment").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
             "AlterRoleStatementSegment".into(),
             NodeMatcher::new(SyntaxKind::AlterRoleStatement, |_| {
                 Sequence::new(vec![
                     Ref::keyword("ALTER").to_matchable(),
                     Ref::keyword("ROLE").to_matchable(),
                     Ref::new("RoleReferenceSegment").to_matchable(),
-                    one_of(vec![
-                        Sequence::new(vec![
-                            Ref::keyword("ADD").to_matchable(),
-                            Ref::keyword("MEMBER").to_matchable(),
-                            Ref::new("RoleReferenceSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("DROP").to_matchable(),
-                            Ref::keyword("MEMBER").to_matchable(),
-                            Ref::new("RoleReferenceSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("WITH").to_matchable(),
-                            Ref::keyword("NAME").to_matchable(),
-                            Ref::new("EqualsSegment").to_matchable(),
-                            Ref::new("RoleReferenceSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
+                    Ref::new("AlterRoleActionGrammar").to_matchable(),
                 ])
                 .to_matchable()
             })
@@ -9017,6 +9253,124 @@ pub fn raw_dialect() -> Dialect {
         ),
     ]);
 
+    dialect.replace_grammar(
+        "CreateSequenceStatementSegment",
+        Sequence::new(vec![
+            Ref::keyword("CREATE").to_matchable(),
+            Ref::keyword("SEQUENCE").to_matchable(),
+            Ref::new("SequenceReferenceSegment").to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("AS").to_matchable(),
+                Ref::new("DatatypeSegment").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+            AnyNumberOf::new(vec![
+                Ref::new("CreateSequenceOptionsSegment").to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+    let number = || {
+        one_of(vec![
+            Ref::new("NumericLiteralSegment").to_matchable(),
+            Ref::new("QualifiedNumericLiteralSegment").to_matchable(),
+        ])
+        .to_matchable()
+    };
+    let limit = |name: &'static str| {
+        one_of(vec![
+            Sequence::new(vec![Ref::keyword(name).to_matchable(), number()]).to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("NO").to_matchable(),
+                Ref::keyword(name).to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable()
+    };
+    dialect.replace_grammar("SequenceMinValueGrammar", limit("MINVALUE"));
+    dialect.replace_grammar("SequenceMaxValueGrammar", limit("MAXVALUE"));
+    dialect.replace_grammar(
+        "CreateSequenceOptionsSegment",
+        one_of(vec![
+            Sequence::new(vec![ansi::keywords("START WITH"), number()]).to_matchable(),
+            Sequence::new(vec![ansi::keywords("INCREMENT BY"), number()]).to_matchable(),
+            Ref::new("SequenceMinValueGrammar").to_matchable(),
+            Ref::new("SequenceMaxValueGrammar").to_matchable(),
+            Ref::keyword("CYCLE").to_matchable(),
+            ansi::keywords("NO CYCLE"),
+            Sequence::new(vec![
+                Ref::keyword("CACHE").to_matchable(),
+                Ref::new("NumericLiteralSegment").optional().to_matchable(),
+            ])
+            .to_matchable(),
+            ansi::keywords("NO CACHE"),
+        ])
+        .to_matchable(),
+    );
+    dialect.replace_grammar(
+        "CreateSchemaStatementSegment",
+        Sequence::new(vec![
+            Ref::keyword("CREATE").to_matchable(),
+            Ref::keyword("SCHEMA").to_matchable(),
+            Ref::new("SchemaReferenceSegment").to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("AUTHORIZATION").to_matchable(),
+                Ref::new("RoleReferenceSegment").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
+    // `MATCH(a-(likes)->b<-(likes)-c)` finds paths in a graph table.
+    // https://learn.microsoft.com/en-us/sql/t-sql/queries/match-sql-graph
+    dialect.add([
+        (
+            "GraphMatchGrammar".into(),
+            Sequence::new(vec![
+                Ref::keyword("MATCH").to_matchable(),
+                Bracketed::new(vec![
+                    Delimited::new(vec![Ref::new("GraphMatchPatternSegment").to_matchable()])
+                        .config(|this| this.delimiter(Ref::keyword("AND")))
+                        .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "GraphMatchPatternSegment".into(),
+            NodeMatcher::new(SyntaxKind::GraphMatchPattern, |_| {
+                Sequence::new(vec![
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    AnyNumberOf::new(vec![
+                        Sequence::new(vec![
+                            Ref::new("RawLessThanSegment").optional().to_matchable(),
+                            Ref::new("MinusSegment").to_matchable(),
+                            Bracketed::new(vec![
+                                Ref::new("SingleIdentifierGrammar").to_matchable(),
+                            ])
+                            .to_matchable(),
+                            Ref::new("MinusSegment").to_matchable(),
+                            Ref::new("RawGreaterThanSegment").optional().to_matchable(),
+                            Ref::new("SingleIdentifierGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+    ]);
+
     // T-SQL CREATE LOGIN statement.
     // https://learn.microsoft.com/en-us/sql/t-sql/statements/create-login-transact-sql
     dialect.add([(
@@ -9027,7 +9381,7 @@ pub fn raw_dialect() -> Dialect {
                 Ref::new("EqualsSegment").to_matchable(),
                 one_of(vec![
                     Ref::new("QuotedLiteralSegment").to_matchable(),
-                    Ref::new("NakedIdentifierSegment").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
                 ])
                 .to_matchable(),
             ])
@@ -9038,7 +9392,7 @@ pub fn raw_dialect() -> Dialect {
                 one_of(vec![
                     Ref::new("NumericLiteralSegment").to_matchable(),
                     Ref::new("QuotedLiteralSegment").to_matchable(),
-                    Ref::new("NakedIdentifierSegment").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
                 ])
                 .to_matchable(),
             ])
@@ -9080,15 +9434,20 @@ pub fn raw_dialect() -> Dialect {
                 .to_matchable(),
             ])
             .to_matchable();
-            let password_options = Sequence::new(vec![
-                Ref::keyword("PASSWORD").to_matchable(),
-                Ref::new("EqualsSegment").to_matchable(),
-                Ref::new("QuotedLiteralSegmentOptWithN").to_matchable(),
-                Ref::keyword("MUST_CHANGE").optional().to_matchable(),
-                Ref::new("CommaSegment").optional().to_matchable(),
-                Delimited::new(vec![secondary_option])
-                    .config(|this| this.optional())
+            let options = Delimited::new(vec![
+                Sequence::new(vec![
+                    Ref::keyword("PASSWORD").to_matchable(),
+                    Ref::new("EqualsSegment").to_matchable(),
+                    one_of(vec![
+                        Ref::new("QuotedLiteralSegmentOptWithN").to_matchable(),
+                        Ref::new("HexadecimalLiteralSegment").to_matchable(),
+                    ])
                     .to_matchable(),
+                    Ref::keyword("HASHED").optional().to_matchable(),
+                    Ref::keyword("MUST_CHANGE").optional().to_matchable(),
+                ])
+                .to_matchable(),
+                secondary_option,
             ])
             .to_matchable();
             let sources = one_of(vec![
@@ -9119,7 +9478,7 @@ pub fn raw_dialect() -> Dialect {
                 AnyNumberOf::new(vec![
                     Sequence::new(vec![Ref::keyword("FROM").to_matchable(), sources])
                         .to_matchable(),
-                    Sequence::new(vec![Ref::keyword("WITH").to_matchable(), password_options])
+                    Sequence::new(vec![Ref::keyword("WITH").to_matchable(), options])
                         .to_matchable(),
                 ])
                 .to_matchable(),
@@ -9257,6 +9616,7 @@ pub fn raw_dialect() -> Dialect {
                 .to_matchable(),
             ])
             .to_matchable(),
+            Ref::new("NamedOptionGrammar").to_matchable(),
         ])
         .to_matchable()
         .into(),
@@ -9851,6 +10211,8 @@ pub fn raw_dialect() -> Dialect {
             .into(),
         ),
     ]);
+
+    tsql_statements::add_statements(&mut dialect);
 
     // expand() must be called after all grammar modifications
 
@@ -10449,26 +10811,9 @@ fn add_database_grammars(dialect: &mut Dialect) {
         "RestoreDatabaseStatementSegment".into(),
         NodeMatcher::new(SyntaxKind::RestoreDatabaseStatement, |_| {
             let backup_device = one_of(vec![
-                Sequence::new(vec![
-                    one_of(vec![
-                        Ref::keyword("DISK").to_matchable(),
-                        Ref::keyword("TAPE").to_matchable(),
-                        Ref::keyword("URL").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Ref::new("EqualsSegment").to_matchable(),
-                    one_of(vec![
-                        Ref::new("QuotedLiteralSegment").to_matchable(),
-                        Ref::new("ParameterNameSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
-                one_of(vec![
-                    Ref::new("NakedIdentifierSegment").to_matchable(),
-                    Ref::new("ParameterNameSegment").to_matchable(),
-                ])
-                .to_matchable(),
+                Ref::new("BackupDeviceGrammar").to_matchable(),
+                Ref::new("NakedIdentifierSegment").to_matchable(),
+                Ref::new("ParameterNameSegment").to_matchable(),
             ])
             .to_matchable();
 

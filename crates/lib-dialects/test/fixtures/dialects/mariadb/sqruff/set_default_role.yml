@@ -1,0 +1,29 @@
+file:
+- statement:
+  - set_default_role_statement:
+    - keyword: SET
+    - keyword: DEFAULT
+    - keyword: ROLE
+    - role_reference:
+      - naked_identifier: writer
+- statement_terminator: ;
+- statement:
+  - set_default_role_statement:
+    - keyword: SET
+    - keyword: DEFAULT
+    - keyword: ROLE
+    - keyword: NONE
+- statement_terminator: ;
+- statement:
+  - set_default_role_statement:
+    - keyword: SET
+    - keyword: DEFAULT
+    - keyword: ROLE
+    - role_reference:
+      - naked_identifier: writer
+    - keyword: FOR
+    - role_reference:
+      - quoted_identifier: '''app'''
+      - at_sign_literal: '@'
+      - quoted_identifier: '''%'''
+- statement_terminator: ;

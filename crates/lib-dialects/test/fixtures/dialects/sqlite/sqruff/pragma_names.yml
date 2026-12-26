@@ -1,0 +1,48 @@
+file:
+- statement:
+  - pragma_statement:
+    - keyword: PRAGMA
+    - pragma_reference:
+      - naked_identifier: vacuum
+- statement_terminator: ;
+- statement:
+  - pragma_statement:
+    - keyword: PRAGMA
+    - pragma_reference:
+      - naked_identifier: main
+      - dot: .
+      - naked_identifier: table_info
+    - bracketed:
+      - start_bracket: (
+      - naked_identifier: t
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - pragma_statement:
+    - keyword: PRAGMA
+    - pragma_reference:
+      - naked_identifier: journal_mode
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - naked_identifier: wal2
+- statement_terminator: ;
+- statement:
+  - pragma_statement:
+    - keyword: PRAGMA
+    - pragma_reference:
+      - quoted_identifier: '"main"'
+      - dot: .
+      - naked_identifier: table_info
+    - bracketed:
+      - start_bracket: (
+      - naked_identifier: t
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - pragma_statement:
+    - keyword: PRAGMA
+    - pragma_reference:
+      - quoted_identifier: '[my db]'
+      - dot: .
+      - naked_identifier: user_version
+- statement_terminator: ;

@@ -1,0 +1,38 @@
+file:
+- oracle_batch:
+  - statement:
+    - alter_user_statement:
+      - keyword: ALTER
+      - keyword: USER
+      - role_reference:
+        - naked_identifier: t
+      - keyword: QUOTA
+      - keyword: UNLIMITED
+      - keyword: ON
+      - object_reference:
+        - naked_identifier: users
+  - statement_terminator: ;
+  - statement:
+    - alter_user_statement:
+      - keyword: ALTER
+      - keyword: USER
+      - role_reference:
+        - naked_identifier: t
+      - keyword: IDENTIFIED
+      - keyword: BY
+      - password_literal: x
+      - keyword: REPLACE
+      - password_literal: y
+      - keyword: ACCOUNT
+      - keyword: UNLOCK
+  - statement_terminator: ;
+  - statement:
+    - alter_user_statement:
+      - keyword: ALTER
+      - keyword: USER
+      - role_reference:
+        - naked_identifier: t
+      - keyword: DEFAULT
+      - keyword: ROLE
+      - keyword: ALL
+  - statement_terminator: ;

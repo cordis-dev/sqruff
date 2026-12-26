@@ -110,23 +110,22 @@ impl Display for Column {
 
 impl Column {
     fn find_select(&self, tables: &Tables, projections: &[Expr], scope: &Scope) -> Expr {
-        match self {
-            Column::String(column) => {
-                let fallback = || {
-                    if tables.is_star(scope.expr()) {
-                        tables.alloc_expr(ExprKind::Star, None)
-                    } else {
-                        scope.expr()
-                    }
-                };
-
-                projections
-                    .iter()
-                    .find(|&&it| &tables.alias_or_name(it) == column)
-                    .copied()
-                    .unwrap_or_else(fallback)
+        let fallback = || {
+            if tables.is_star(scope.expr()) {
+                tables.alloc_expr(ExprKind::Star, None)
+            } else {
+                scope.expr()
             }
-            &Column::Index(index) => projections[index],
+        };
+
+        match self {
+            Column::String(column) => projections
+                .iter()
+                .find(|&&it| &tables.alias_or_name(it) == column)
+                .copied()
+                .unwrap_or_else(fallback),
+            // A `*` can stand for more columns than there are projections.
+            &Column::Index(index) => projections.get(index).copied().unwrap_or_else(fallback),
         }
     }
 
@@ -749,6 +748,30 @@ mod tests {
                 "Failed for dialect: {}",
                 dialect_name
             );
+        }
+    }
+
+    #[test]
+    fn test_lineage_table_statement() {
+        let dialect = sqruff_lib_dialects::postgres::dialect(None);
+
+        for (sql, downstream) in [
+            (
+                "SELECT b, a FROM x UNION ALL TABLE y",
+                ["x.a as a", "*"].as_slice(),
+            ),
+            ("WITH q AS (SELECT a FROM x) TABLE q", &["x.a as a"]),
+            ("TABLE y", &["y as y"]),
+        ] {
+            let parser = Parser::new(&dialect, Default::default());
+            let (tables, node) = Lineage::new(parser, "a", sql).build();
+
+            let expressions = tables.nodes[node]
+                .downstream
+                .iter()
+                .map(|&node| tables.stringify(tables.nodes[node].expression))
+                .collect::<Vec<_>>();
+            assert_eq!(expressions, downstream, "Failed for: {sql}");
         }
     }
 

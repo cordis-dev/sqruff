@@ -1,0 +1,60 @@
+file:
+- statement:
+  - create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+        - naked_identifier: desc
+        - data_type:
+          - data_type_identifier: TEXT
+      - comma: ','
+      - column_definition:
+        - naked_identifier: asc
+        - data_type:
+          - data_type_identifier: INT
+      - comma: ','
+      - column_definition:
+        - naked_identifier: conflict
+        - data_type:
+          - data_type_identifier: BOOLEAN
+      - comma: ','
+      - table_constraint:
+        - keyword: PRIMARY
+        - keyword: KEY
+        - bracketed:
+          - start_bracket: (
+          - column_reference:
+            - naked_identifier: asc
+          - keyword: DESC
+          - end_bracket: )
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: desc
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - orderby_clause:
+      - keyword: ORDER
+      - keyword: BY
+      - column_reference:
+        - naked_identifier: desc
+      - keyword: DESC
+      - comma: ','
+      - column_reference:
+        - naked_identifier: asc
+      - keyword: ASC
+- statement_terminator: ;

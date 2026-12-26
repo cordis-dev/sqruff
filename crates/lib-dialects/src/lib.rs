@@ -96,6 +96,8 @@ mod trino_keywords;
 pub mod tsql;
 #[cfg(feature = "tsql")]
 mod tsql_keywords;
+#[cfg(feature = "tsql")]
+mod tsql_statements;
 #[cfg(feature = "vertica")]
 pub mod vertica;
 #[cfg(feature = "vertica")]

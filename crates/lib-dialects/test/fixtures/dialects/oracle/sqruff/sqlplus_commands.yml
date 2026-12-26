@@ -1,0 +1,131 @@
+file:
+- oracle_batch:
+  - statement:
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - numeric_literal: '1'
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - oracle_table_reference:
+                - naked_identifier: dual
+  - statement_terminator: ;
+  - statement:
+    - oracle_begin_end_block:
+      - keyword: BEGIN
+      - statement:
+        - oracle_execute_immediate_statement:
+          - keyword: EXECUTE
+          - keyword: IMMEDIATE
+          - expression:
+            - quoted_literal: '''x'''
+      - statement_terminator: ;
+      - statement:
+        - oracle_execute_immediate_statement:
+          - keyword: EXECUTE
+          - keyword: IMMEDIATE
+          - expression:
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - column_reference:
+                  - naked_identifier: y
+              - end_bracket: )
+      - statement_terminator: ;
+      - keyword: END
+  - statement_terminator: ;
+  - slash_buffer_executor:
+    - slash: /
+- oracle_batch:
+  - statement:
+    - oracle_update_statement:
+      - keyword: UPDATE
+      - oracle_table_reference:
+        - naked_identifier: t
+      - set_clause_list:
+        - keyword: SET
+        - set_clause:
+          - column_reference:
+            - naked_identifier: verify
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - numeric_literal: '1'
+  - statement_terminator: ;
+  - sqlplus_set_statement:
+    - keyword: SET
+    - keyword: SCAN
+    - keyword: OFF
+  - statement_terminator: ;
+  - statement:
+    - oracle_create_table_statement:
+      - keyword: CREATE
+      - keyword: TABLE
+      - oracle_table_reference:
+        - naked_identifier: a
+      - bracketed:
+        - start_bracket: (
+        - oracle_column_definition:
+          - naked_identifier: b
+          - data_type:
+            - data_type_identifier: INT
+        - end_bracket: )
+  - slash_buffer_executor:
+    - slash: /
+- oracle_batch:
+  - statement:
+    - oracle_begin_end_block:
+      - oracle_declare_segment:
+        - keyword: DECLARE
+        - naked_identifier: quit
+        - data_type:
+          - data_type_identifier: BOOLEAN
+        - oracle_assignment_operator: :=
+        - expression:
+          - boolean_literal: 'FALSE'
+        - statement_terminator: ;
+        - naked_identifier: conn
+        - data_type:
+          - naked_identifier: utl_smtp
+          - dot: .
+          - data_type_identifier: connection
+        - oracle_assignment_operator: :=
+        - expression:
+          - function:
+            - oracle_function_name:
+              - naked_identifier: utl_smtp
+              - dot: .
+              - function_name_identifier: open_connection
+            - function_contents:
+              - bracketed:
+                - start_bracket: (
+                - expression:
+                  - quoted_literal: '''h'''
+                - end_bracket: )
+        - statement_terminator: ;
+      - keyword: BEGIN
+      - statement:
+        - assignment_segment_statement:
+          - object_reference:
+            - naked_identifier: define
+          - oracle_assignment_operator: :=
+          - expression:
+            - numeric_literal: '1'
+            - binary_operator: +
+            - numeric_literal: '2'
+      - statement_terminator: ;
+      - statement:
+        - assignment_segment_statement:
+          - object_reference:
+            - naked_identifier: quit
+          - oracle_assignment_operator: :=
+          - expression:
+            - boolean_literal: 'TRUE'
+      - statement_terminator: ;
+      - keyword: END
+  - statement_terminator: ;
+  - slash_buffer_executor:
+    - slash: /

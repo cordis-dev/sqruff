@@ -185,18 +185,12 @@ SELECT 123 as `foo` -- For BigQuery, MySql, ...
             identifier_contents.to_string()
         };
 
-        let identifier_is_keyword = context
-            .dialect
-            .sets("reserved_keywords")
-            .contains(identifier_contents.to_uppercase().as_str())
-            || context
+        let is_in_set = |name: &str| {
+            context
                 .dialect
-                .sets("unreserved_keywords")
+                .sets(name)
                 .contains(identifier_contents.to_uppercase().as_str())
-            || context
-                .dialect
-                .sets("future_reserved_keywords")
-                .contains(identifier_contents.to_uppercase().as_str());
+        };
 
         let context_policy = if self.prefer_quoted_identifiers {
             SyntaxKind::NakedIdentifier
@@ -219,7 +213,11 @@ SELECT 123 as `foo` -- For BigQuery, MySql, ...
             return Vec::new();
         }
 
-        if self.prefer_quoted_keywords && identifier_is_keyword {
+        if self.prefer_quoted_keywords
+            && (is_in_set("reserved_keywords")
+                || is_in_set("unreserved_keywords")
+                || is_in_set("future_reserved_keywords"))
+        {
             let quote_char = self.prefer_quoted_keyword_style.quote_char();
             let escaped_quote = quote_char.repeat(2);
             let preferred_raw = format!(
@@ -322,6 +320,11 @@ SELECT 123 as `foo` -- For BigQuery, MySql, ...
                 Some(format!("Missing quoted identifier {identifier_contents}.")),
                 None,
             )];
+        }
+
+        // The name parses without quotes, but the database needs them.
+        if is_in_set("quote_required_keywords") {
+            return Vec::new();
         }
 
         let owned = context.dialect.grammar("NakedIdentifierSegment");

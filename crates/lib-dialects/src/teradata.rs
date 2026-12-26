@@ -18,18 +18,12 @@ use sqruff_lib_core::parser::segments::meta::MetaSegment;
 use sqruff_lib_core::parser::types::{DialectElementType, ParseMode};
 use sqruff_lib_core::value::Value;
 
-use crate::ansi;
+use crate::ansi::{self, optional_sequence};
 
 sqruff_lib_core::dialect_config!(TeradataDialectConfig {});
 
 fn kw(keyword: &'static str) -> Matchable {
     Ref::keyword(keyword).to_matchable()
-}
-
-fn optional_sequence(elements: Vec<Matchable>) -> Matchable {
-    Sequence::new(elements)
-        .config(|this| this.optional())
-        .to_matchable()
 }
 
 trait OptionalMatchable {

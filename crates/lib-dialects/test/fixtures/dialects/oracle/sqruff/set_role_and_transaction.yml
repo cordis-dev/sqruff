@@ -1,0 +1,35 @@
+file:
+- oracle_batch:
+  - statement:
+    - oracle_transaction_statement:
+      - keyword: SET
+      - keyword: ROLE
+      - role_reference:
+        - naked_identifier: a
+      - comma: ','
+      - role_reference:
+        - naked_identifier: b
+  - statement_terminator: ;
+  - statement:
+    - oracle_transaction_statement:
+      - keyword: SET
+      - keyword: ROLE
+      - keyword: NONE
+  - statement_terminator: ;
+  - statement:
+    - oracle_transaction_statement:
+      - keyword: SET
+      - keyword: TRANSACTION
+      - keyword: READ
+      - keyword: ONLY
+      - keyword: NAME
+      - quoted_literal: '''report'''
+  - statement_terminator: ;
+  - statement:
+    - oracle_transaction_statement:
+      - keyword: SET
+      - keyword: TRANSACTION
+      - keyword: ISOLATION
+      - keyword: LEVEL
+      - keyword: SERIALIZABLE
+  - statement_terminator: ;

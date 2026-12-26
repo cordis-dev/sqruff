@@ -1,0 +1,25 @@
+file:
+- batch:
+  - statement:
+    - toggle_trigger_statement:
+      - keyword: ENABLE
+      - keyword: TRIGGER
+      - trigger_reference:
+        - naked_identifier: a
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+  - statement_terminator: ;
+  - statement:
+    - toggle_trigger_statement:
+      - keyword: DISABLE
+      - keyword: TRIGGER
+      - keyword: ALL
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: s
+          - dot: .
+          - naked_identifier: t
+  - statement_terminator: ;

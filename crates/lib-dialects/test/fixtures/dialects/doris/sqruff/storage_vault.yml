@@ -1,0 +1,41 @@
+file:
+- statement:
+  - create_storage_vault_statement:
+    - keyword: CREATE
+    - keyword: STORAGE
+    - keyword: VAULT
+    - keyword: IF
+    - keyword: NOT
+    - keyword: EXISTS
+    - object_reference:
+      - naked_identifier: v
+    - keyword: PROPERTIES
+    - bracketed:
+      - start_bracket: (
+      - quoted_literal: '"type"'
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_literal: '"S3"'
+      - comma: ','
+      - quoted_literal: '"s3.region"'
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_literal: '"us-west-2"'
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - set_statement:
+    - keyword: SET
+    - object_reference:
+      - naked_identifier: v
+    - keyword: AS
+    - keyword: DEFAULT
+    - keyword: STORAGE
+    - keyword: VAULT
+- statement_terminator: ;
+- statement:
+  - show_statement:
+    - keyword: SHOW
+    - keyword: STORAGE
+    - keyword: VAULTS
+- statement_terminator: ;

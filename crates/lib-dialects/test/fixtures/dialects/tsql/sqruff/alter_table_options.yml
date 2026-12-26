@@ -1,0 +1,97 @@
+file:
+- batch:
+  - statement:
+    - alter_table_statement:
+      - keyword: ALTER
+      - keyword: TABLE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: ALTER
+      - keyword: COLUMN
+      - column_definition:
+        - naked_identifier: a
+        - data_type:
+          - keyword: NVARCHAR
+          - bracketed_arguments:
+            - bracketed:
+              - start_bracket: (
+              - integer_literal: '10'
+              - end_bracket: )
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+  - statement_terminator: ;
+  - statement:
+    - alter_table_statement:
+      - keyword: ALTER
+      - keyword: TABLE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: SET
+      - bracketed:
+        - start_bracket: (
+        - property_name_identifier: LOCK_ESCALATION
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - literal: AUTO
+        - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - alter_table_statement:
+      - keyword: ALTER
+      - keyword: TABLE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: SET
+      - bracketed:
+        - start_bracket: (
+        - property_name_identifier: SYSTEM_VERSIONING
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - keyword: OFF
+        - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - alter_table_statement:
+      - keyword: ALTER
+      - keyword: TABLE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: ADD
+      - table_index_segment:
+        - keyword: INDEX
+        - object_reference:
+          - naked_identifier: i
+        - bracketed_index_column_list_grammar:
+          - bracketed:
+            - start_bracket: (
+            - index_column_definition:
+              - naked_identifier: a
+            - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - alter_table_statement:
+      - keyword: ALTER
+      - keyword: TABLE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: ALTER
+      - keyword: COLUMN
+      - column_reference:
+        - naked_identifier: a
+      - keyword: ADD
+      - keyword: MASKED
+      - keyword: WITH
+      - bracketed:
+        - start_bracket: (
+        - keyword: FUNCTION
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: N'default()'
+        - end_bracket: )
+  - statement_terminator: ;

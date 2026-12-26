@@ -1,0 +1,52 @@
+file:
+- statement:
+  - load_data_statement:
+    - keyword: LOAD
+    - keyword: DATA
+    - keyword: LOCAL
+    - keyword: INFILE
+    - quoted_literal: '''a.csv'''
+    - keyword: INTO
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - keyword: FIELDS
+    - keyword: TERMINATED
+    - keyword: BY
+    - quoted_literal: ''','''
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+        - variable: '@a'
+      - comma: ','
+      - column_reference:
+        - variable: '@b'
+      - end_bracket: )
+    - set_clause_list:
+      - keyword: SET
+      - set_clause:
+        - column_reference:
+          - naked_identifier: a
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - column_reference:
+          - variable: '@a'
+      - comma: ','
+      - set_clause:
+        - column_reference:
+          - naked_identifier: b
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - function:
+          - function_name:
+            - function_name_identifier: NULLIF
+          - function_contents:
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - variable: '@b'
+              - comma: ','
+              - expression:
+                - quoted_literal: ''''''
+              - end_bracket: )
+- statement_terminator: ;

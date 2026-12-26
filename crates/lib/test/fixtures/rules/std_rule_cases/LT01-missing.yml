@@ -300,3 +300,37 @@ test_pass_mysql_account_names:
   configs:
     core:
       dialect: mysql
+
+test_fail_mysql_named_placeholder:
+  fail_str: SELECT a  FROM t WHERE id = :id AND b IN (:b, ?);
+  fix_str: SELECT a FROM t WHERE id = :id AND b IN (:b, ?);
+  configs:
+    core:
+      dialect: mysql
+
+test_pass_postgres_qualified_operator:
+  pass_str: SELECT a OPERATOR (<>) b, a OPERATOR (pg_catalog.||) b;
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_postgres_operator_class:
+  pass_str: |
+    CREATE OPERATOR CLASS c FOR TYPE t USING btree AS OPERATOR 1 <=, OPERATOR 2 >= (a, a);
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_tsql_graph_match:
+  pass_str: SELECT a.id FROM a, f, b WHERE MATCH (a-(f)->b AND b<-(f)-a);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_sqlite_virtual_table_arguments:
+  pass_str: |
+    CREATE VIRTUAL TABLE c USING fts4 (title TEXT, content='posts');
+    CREATE VIRTUAL TABLE d USING fts4 (title, content='posts');
+  configs:
+    core:
+      dialect: sqlite

@@ -17,9 +17,9 @@ use sqruff_lib_core::parser::segments::generator::SegmentGenerator;
 use sqruff_lib_core::parser::segments::meta::MetaSegment;
 use sqruff_lib_core::parser::types::ParseMode;
 
-use super::ansi;
+use super::ansi::{self, is_one_of, keywords};
 use crate::mysql_keywords::{
-    MYSQL_RESERVED_KEYWORDS, MYSQL_RESERVED_KEYWORDS_REMOVE, MYSQL_UNRESERVED_KEYWORDS,
+    MYSQL_8_RESERVED_KEYWORDS, MYSQL_RESERVED_KEYWORDS, MYSQL_UNRESERVED_KEYWORDS,
 };
 use sqruff_lib_core::dialects::init::DialectConfig;
 use sqruff_lib_core::value::Value;
@@ -31,13 +31,20 @@ pub fn dialect(config: Option<&Value>) -> Dialect {
         .map(MySQLDialectConfig::from_value)
         .unwrap_or_default();
 
-    raw_dialect().config(|dialect| dialect.expand())
+    raw_dialect().config(|dialect| {
+        // Only for MySQL itself: the dialects based on it have their own reserved words.
+        dialect
+            .sets_mut("quote_required_keywords")
+            .extend(MYSQL_8_RESERVED_KEYWORDS);
+        dialect.expand()
+    })
 }
 
 pub fn raw_dialect() -> Dialect {
     let mut mysql = ansi::raw_dialect();
     mysql.name = DialectKind::Mysql;
     mysql.has_delimiter_command = true;
+    mysql.client_command = Some(client_command);
     mysql
         .sets_mut("bare_functions")
         .extend(["NOW", "LOCALTIME", "LOCALTIMESTAMP"]);
@@ -56,6 +63,7 @@ pub fn raw_dialect() -> Dialect {
         .to_matchable()
         .into(),
     )]);
+    mysql.replace_grammar("WhereClauseSegment", ansi::where_or_current_of_clause());
     mysql.replace_grammar(
         "ComparisonOperatorGrammar",
         mysql.grammar("ComparisonOperatorGrammar").copy(
@@ -111,6 +119,8 @@ pub fn raw_dialect() -> Dialect {
 
     // Patch inline comments to support # syntax, and single/double quotes for MySQL escaping.
     mysql.patch_lexer_matchers(vec![
+        // A `$` only joins two parts of a name, so that `END$$` still ends with a delimiter.
+        Matcher::regex("word", r"[0-9a-zA-Z_]+(\$[0-9a-zA-Z_]+)*", SyntaxKind::Word),
         Matcher::regex("inline_comment", r"(--|#)[^\n]*", SyntaxKind::InlineComment),
         Matcher::regex(
             "single_quote",
@@ -218,11 +228,9 @@ pub fn raw_dialect() -> Dialect {
             mysql.sets_mut("reserved_keywords").insert(kw);
         }
     }
-
-    // Remove some reserved keywords to avoid parsing issues.
-    for kw in MYSQL_RESERVED_KEYWORDS_REMOVE {
-        mysql.sets_mut("reserved_keywords").remove(kw);
-    }
+    // Doris and StarRocks replace the reserved words, but keep the grammars that use them.
+    let reserved_keywords = mysql.sets("reserved_keywords");
+    mysql.add_parser_keywords(reserved_keywords);
 
     // MySQL interval datetime units (#4746).
     // https://github.com/mysql/mysql-server/blob/1bfe02bd/sql/sql_yacc.yy#L12321-L12345
@@ -305,9 +313,13 @@ pub fn raw_dialect() -> Dialect {
             let pattern = reserved_keywords.iter().join("|");
             let anti_template = format!("^({pattern})$");
 
-            RegexParser::new("([A-Z0-9_]*[A-Z][A-Z0-9_]*)|_", SyntaxKind::NakedIdentifier)
-                .anti_template(&anti_template)
-                .to_matchable()
+            // As in the `word` token, a `$` only joins two parts of a name.
+            RegexParser::new(
+                r"[A-Z0-9_]*[A-Z_][A-Z0-9_]*(\$[A-Z0-9_]+)*",
+                SyntaxKind::NakedIdentifier,
+            )
+            .anti_template(&anti_template)
+            .to_matchable()
         })
         .into(),
     )]);
@@ -434,7 +446,7 @@ pub fn raw_dialect() -> Dialect {
     // SessionVariableNameSegment - @name.
     mysql.add([(
         "SessionVariableNameSegment".into(),
-        RegexParser::new(r"[@][a-zA-Z0-9_$]*", SyntaxKind::Variable)
+        RegexParser::new(r"@[a-zA-Z0-9_$]*(\.[a-zA-Z0-9_$]+)*", SyntaxKind::Variable)
             .to_matchable()
             .into(),
     )]);
@@ -573,19 +585,44 @@ pub fn raw_dialect() -> Dialect {
         "TableReferenceSegment",
         one_of(vec![
             Ref::new("DualIdentifierSegment").to_matchable(),
-            Delimited::new(vec![Ref::new("SingleIdentifierGrammar").to_matchable()])
-                .config(|this| {
-                    this.delimiter(Ref::new("ObjectReferenceDelimiterGrammar"));
-                    this.terminators =
-                        vec![Ref::new("ObjectReferenceTerminatorGrammar").to_matchable()];
-                    this.allow_gaps = false;
-                })
-                .to_matchable(),
+            ansi::dotted_reference(Ref::new("SingleIdentifierGrammar").to_matchable()),
         ])
         .to_matchable(),
     );
 
-    // LiteralGrammar - add double-quoted literals and system variables.
+    // `?` and `:name` in a query file, filled in by the program that runs it.
+    mysql.add([
+        (
+            "QuestionMarkPlaceholderSegment".into(),
+            NodeMatcher::new(SyntaxKind::ParameterizedExpression, |_| {
+                StringParser::new("?", SyntaxKind::QuestionMark).to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "NamedPlaceholderSegment".into(),
+            NodeMatcher::new(SyntaxKind::BindVariable, |_| {
+                Sequence::new(vec![
+                    StringParser::new(":", SyntaxKind::BindColon).to_matchable(),
+                    // Not an identifier: the program binds the value by this exact name.
+                    TypedParser::new(SyntaxKind::Word, SyntaxKind::Parameter).to_matchable(),
+                ])
+                .allow_gaps(false)
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+    ]);
+    for name in ["ObjectReferenceSegment", "ColumnReferenceSegment"] {
+        mysql.replace_grammar(
+            name,
+            ansi::dotted_reference(Ref::new("SingleIdentifierGrammar").to_matchable()),
+        );
+    }
+
+    // LiteralGrammar - add double-quoted literals, system variables and placeholders.
     let literal_grammar = mysql.grammar("LiteralGrammar");
     mysql.replace_grammar(
         "LiteralGrammar",
@@ -593,6 +630,8 @@ pub fn raw_dialect() -> Dialect {
             Some(vec![
                 Ref::new("DoubleQuotedLiteralSegment").to_matchable(),
                 Ref::new("SystemVariableSegment").to_matchable(),
+                Ref::new("QuestionMarkPlaceholderSegment").to_matchable(),
+                Ref::new("NamedPlaceholderSegment").to_matchable(),
             ]),
             None,
             None,
@@ -925,11 +964,6 @@ pub fn raw_dialect() -> Dialect {
         one_of(vec![
             Ref::new("TimeWithTZGrammar").to_matchable(),
             Sequence::new(vec![
-                Ref::keyword("DOUBLE").to_matchable(),
-                Ref::keyword("PRECISION").to_matchable(),
-            ])
-            .to_matchable(),
-            Sequence::new(vec![
                 one_of(vec![
                     Ref::keyword("SIGNED").to_matchable(),
                     Ref::keyword("UNSIGNED").to_matchable(),
@@ -957,6 +991,7 @@ pub fn raw_dialect() -> Dialect {
                         .to_matchable(),
                     ])
                     .to_matchable(),
+                    keywords("DOUBLE PRECISION"),
                     Sequence::new(vec![
                         Sequence::new(vec![
                             Ref::new("SingleIdentifierGrammar").to_matchable(),
@@ -972,18 +1007,12 @@ pub fn raw_dialect() -> Dialect {
                 Ref::new("BracketedArguments").optional().to_matchable(),
                 one_of(vec![
                     Ref::new("CharCharacterSetGrammar").to_matchable(),
-                    Ref::keyword("SIGNED").to_matchable(),
-                    Ref::keyword("UNSIGNED").to_matchable(),
-                    Ref::keyword("ZEROFILL").to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("ZEROFILL").to_matchable(),
-                        Ref::keyword("UNSIGNED").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
+                    AnyNumberOf::new(vec![
+                        Ref::keyword("SIGNED").to_matchable(),
                         Ref::keyword("UNSIGNED").to_matchable(),
                         Ref::keyword("ZEROFILL").to_matchable(),
                     ])
+                    .config(|this| this.min_times(1))
                     .to_matchable(),
                 ])
                 .config(|this| this.optional())
@@ -1544,6 +1573,7 @@ pub fn raw_dialect() -> Dialect {
                     // PRIMARY KEY
                     Sequence::new(vec![
                         Ref::new("PrimaryKeyGrammar").to_matchable(),
+                        Ref::new("IndexReferenceSegment").optional().to_matchable(),
                         Ref::new("IndexTypeGrammar").optional().to_matchable(),
                         Ref::new("BracketedKeyPartListGrammar").to_matchable(),
                         Ref::new("IndexOptionsSegment").optional().to_matchable(),
@@ -1852,7 +1882,7 @@ pub fn raw_dialect() -> Dialect {
                     .to_matchable(),
                     Ref::keyword("HANDLER").to_matchable(),
                     Ref::keyword("FOR").to_matchable(),
-                    one_of(vec![
+                    Delimited::new(vec![
                         Ref::keyword("SQLEXCEPTION").to_matchable(),
                         Ref::keyword("SQLWARNING").to_matchable(),
                         Sequence::new(vec![
@@ -1866,12 +1896,9 @@ pub fn raw_dialect() -> Dialect {
                             Ref::new("QuotedLiteralSegment").to_matchable(),
                         ])
                         .to_matchable(),
-                        one_of(vec![
-                            Ref::new("QuotedLiteralSegment").to_matchable(),
-                            Ref::new("NumericLiteralSegment").to_matchable(),
-                            Ref::new("NakedIdentifierSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
+                        Ref::new("QuotedLiteralSegment").to_matchable(),
+                        Ref::new("NumericLiteralSegment").to_matchable(),
+                        Ref::new("NakedIdentifierSegment").to_matchable(),
                     ])
                     .to_matchable(),
                     Ref::new("StatementSegment").to_matchable(),
@@ -2077,6 +2104,11 @@ pub fn raw_dialect() -> Dialect {
         .into(),
     )]);
 
+    mysql.add([(
+        "BeginModifierGrammar".into(),
+        Ref::keyword("WORK").to_matchable().into(),
+    )]);
+
     // TransactionStatementSegment.
     mysql.replace_grammar(
         "TransactionStatementSegment",
@@ -2095,7 +2127,7 @@ pub fn raw_dialect() -> Dialect {
                 .to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("BEGIN").to_matchable(),
-                    Ref::keyword("WORK").optional().to_matchable(),
+                    Ref::new("BeginModifierGrammar").optional().to_matchable(),
                     Ref::new("StatementSegment").optional().to_matchable(),
                 ])
                 .to_matchable(),
@@ -2167,6 +2199,11 @@ pub fn raw_dialect() -> Dialect {
                             Ref::new("SessionVariableNameSegment").to_matchable(),
                             Ref::new("LocalVariableNameSegment").to_matchable(),
                             Ref::new("SystemVariableSegment").to_matchable(),
+                            Sequence::new(vec![
+                                keywords("PASSWORD FOR"),
+                                Ref::new("RoleReferenceSegment").to_matchable(),
+                            ])
+                            .to_matchable(),
                         ])
                         .to_matchable(),
                         one_of(vec![
@@ -2210,7 +2247,11 @@ pub fn raw_dialect() -> Dialect {
                             Ref::keyword("ELSE").to_matchable(),
                             Sequence::new(vec![
                                 Ref::keyword("END").to_matchable(),
-                                Ref::keyword("IF").to_matchable(),
+                                one_of(vec![
+                                    Ref::keyword("IF").to_matchable(),
+                                    Ref::keyword("CASE").to_matchable(),
+                                ])
+                                .to_matchable(),
                             ])
                             .to_matchable(),
                         ]))
@@ -2266,6 +2307,45 @@ pub fn raw_dialect() -> Dialect {
         .into(),
     )]);
 
+    // The CASE statement of stored programs, which runs statements instead of returning a value.
+    mysql.add([(
+        "CaseStatementSegment".into(),
+        NodeMatcher::new(SyntaxKind::CaseStatement, |_| {
+            Sequence::new(vec![
+                Ref::keyword("CASE").to_matchable(),
+                Ref::new("ExpressionSegment").optional().to_matchable(),
+                MetaSegment::indent().to_matchable(),
+                AnyNumberOf::new(vec![
+                    Sequence::new(vec![
+                        Ref::keyword("WHEN").to_matchable(),
+                        Ref::new("ExpressionSegment").to_matchable(),
+                        Ref::keyword("THEN").to_matchable(),
+                        MetaSegment::indent().to_matchable(),
+                        Ref::new("IfStatementListSegment").to_matchable(),
+                        MetaSegment::dedent().to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .config(|this| this.min_times = 1)
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("ELSE").to_matchable(),
+                    MetaSegment::indent().to_matchable(),
+                    Ref::new("IfStatementListSegment").to_matchable(),
+                    MetaSegment::dedent().to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+                MetaSegment::dedent().to_matchable(),
+                Ref::keyword("END").to_matchable(),
+                Ref::keyword("CASE").to_matchable(),
+            ])
+            .to_matchable()
+        })
+        .to_matchable()
+        .into(),
+    )]);
+
     // SelectClauseModifierSegment.
     mysql.replace_grammar(
         "SelectClauseModifierSegment",
@@ -2292,6 +2372,73 @@ pub fn raw_dialect() -> Dialect {
         .to_matchable(),
     );
 
+    // How a file is laid out, for `LOAD DATA` and `SELECT ... INTO OUTFILE`.
+    mysql.add([(
+        "FileFormatGrammar".into(),
+        Sequence::new(vec![
+            Sequence::new(vec![
+                Ref::keyword("CHARACTER").to_matchable(),
+                Ref::keyword("SET").to_matchable(),
+                Ref::new("NakedIdentifierSegment").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+            Sequence::new(vec![
+                one_of(vec![
+                    Ref::keyword("FIELDS").to_matchable(),
+                    Ref::keyword("COLUMNS").to_matchable(),
+                ])
+                .to_matchable(),
+                any_set_of(vec![
+                    Sequence::new(vec![
+                        Ref::keyword("TERMINATED").to_matchable(),
+                        Ref::keyword("BY").to_matchable(),
+                        Ref::new("QuotedLiteralSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("OPTIONALLY").optional().to_matchable(),
+                        Ref::keyword("ENCLOSED").to_matchable(),
+                        Ref::keyword("BY").to_matchable(),
+                        Ref::new("QuotedLiteralSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("ESCAPED").to_matchable(),
+                        Ref::keyword("BY").to_matchable(),
+                        Ref::new("QuotedLiteralSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("LINES").to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("STARTING").to_matchable(),
+                    Ref::keyword("BY").to_matchable(),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("TERMINATED").to_matchable(),
+                    Ref::keyword("BY").to_matchable(),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+        ])
+        .to_matchable()
+        .into(),
+    )]);
+
     // IntoClauseSegment.
     mysql.add([(
         "IntoClauseSegment".into(),
@@ -2315,63 +2462,7 @@ pub fn raw_dialect() -> Dialect {
                     Sequence::new(vec![
                         Ref::keyword("OUTFILE").to_matchable(),
                         Ref::new("QuotedLiteralSegment").to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("CHARACTER").to_matchable(),
-                            Ref::keyword("SET").to_matchable(),
-                            Ref::new("NakedIdentifierSegment").to_matchable(),
-                        ])
-                        .config(|this| this.optional())
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            one_of(vec![
-                                Ref::keyword("FIELDS").to_matchable(),
-                                Ref::keyword("COLUMNS").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("TERMINATED").to_matchable(),
-                                Ref::keyword("BY").to_matchable(),
-                                Ref::new("QuotedLiteralSegment").to_matchable(),
-                            ])
-                            .config(|this| this.optional())
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("OPTIONALLY").optional().to_matchable(),
-                                Ref::keyword("ENCLOSED").to_matchable(),
-                                Ref::keyword("BY").to_matchable(),
-                                Ref::new("QuotedLiteralSegment").to_matchable(),
-                            ])
-                            .config(|this| this.optional())
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("ESCAPED").to_matchable(),
-                                Ref::keyword("BY").to_matchable(),
-                                Ref::new("QuotedLiteralSegment").to_matchable(),
-                            ])
-                            .config(|this| this.optional())
-                            .to_matchable(),
-                        ])
-                        .config(|this| this.optional())
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("LINES").to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("STARTING").to_matchable(),
-                                Ref::keyword("BY").to_matchable(),
-                                Ref::new("QuotedLiteralSegment").to_matchable(),
-                            ])
-                            .config(|this| this.optional())
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("TERMINATED").to_matchable(),
-                                Ref::keyword("BY").to_matchable(),
-                                Ref::new("QuotedLiteralSegment").to_matchable(),
-                            ])
-                            .config(|this| this.optional())
-                            .to_matchable(),
-                        ])
-                        .config(|this| this.optional())
-                        .to_matchable(),
+                        Ref::new("FileFormatGrammar").optional().to_matchable(),
                     ])
                     .to_matchable(),
                 ])
@@ -3005,6 +3096,11 @@ pub fn raw_dialect() -> Dialect {
         "AddDropSystemVersioningGrammar".into(),
         Nothing::new().to_matchable().into(),
     )]);
+    // MariaDB replaces this grammar with `IDENTIFIED VIA`.
+    mysql.add([(
+        "AuthenticationViaGrammar".into(),
+        Nothing::new().to_matchable().into(),
+    )]);
     mysql.add([(
         "TriggerOrReplaceGrammar".into(),
         Nothing::new().to_matchable().into(),
@@ -3041,17 +3137,22 @@ pub fn raw_dialect() -> Dialect {
         alter_table_partition_action_grammar(false).into(),
     )]);
 
+    mysql.add([("PartitionByGrammar".into(), partition_by().into())]);
+
     // AlterTableStatementSegment.
     mysql.replace_grammar(
         "AlterTableStatementSegment",
         Sequence::new(vec![
             Ref::keyword("ALTER").to_matchable(),
+            // MariaDB and MySQL 5.6 have IGNORE.
+            Ref::keyword("IGNORE").optional().to_matchable(),
             Ref::keyword("TABLE").to_matchable(),
             Ref::new("TableReferenceSegment").to_matchable(),
             Delimited::new(vec![
                 one_of(vec![
                     // Table options
                     Ref::new("TableOptionsSegment").to_matchable(),
+                    Ref::new("PartitionByGrammar").to_matchable(),
                     // Online DDL options
                     Ref::new("AlterTableOnlineDDLOptionSegment").to_matchable(),
                     Ref::new("AddDropSystemVersioningGrammar").to_matchable(),
@@ -3489,7 +3590,6 @@ pub fn raw_dialect() -> Dialect {
                     Ref::keyword("EXTENDED").to_matchable(),
                     Ref::keyword("CHANGED").to_matchable(),
                 ])
-                .config(|this| this.min_times = 1)
                 .to_matchable(),
             ])
             .to_matchable()
@@ -3511,6 +3611,7 @@ pub fn raw_dialect() -> Dialect {
                     Ref::keyword("QUICK").to_matchable(),
                     Ref::keyword("EXTENDED").to_matchable(),
                 ])
+                .config(|this| this.optional())
                 .to_matchable(),
             ])
             .to_matchable()
@@ -3793,63 +3894,7 @@ pub fn raw_dialect() -> Dialect {
                 Ref::new("SelectPartitionClauseSegment")
                     .optional()
                     .to_matchable(),
-                Sequence::new(vec![
-                    Ref::keyword("CHARACTER").to_matchable(),
-                    Ref::keyword("SET").to_matchable(),
-                    Ref::new("NakedIdentifierSegment").to_matchable(),
-                ])
-                .config(|this| this.optional())
-                .to_matchable(),
-                Sequence::new(vec![
-                    one_of(vec![
-                        Ref::keyword("FIELDS").to_matchable(),
-                        Ref::keyword("COLUMNS").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("TERMINATED").to_matchable(),
-                        Ref::keyword("BY").to_matchable(),
-                        Ref::new("QuotedLiteralSegment").to_matchable(),
-                    ])
-                    .config(|this| this.optional())
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("OPTIONALLY").optional().to_matchable(),
-                        Ref::keyword("ENCLOSED").to_matchable(),
-                        Ref::keyword("BY").to_matchable(),
-                        Ref::new("QuotedLiteralSegment").to_matchable(),
-                    ])
-                    .config(|this| this.optional())
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("ESCAPED").to_matchable(),
-                        Ref::keyword("BY").to_matchable(),
-                        Ref::new("QuotedLiteralSegment").to_matchable(),
-                    ])
-                    .config(|this| this.optional())
-                    .to_matchable(),
-                ])
-                .config(|this| this.optional())
-                .to_matchable(),
-                Sequence::new(vec![
-                    Ref::keyword("LINES").to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("STARTING").to_matchable(),
-                        Ref::keyword("BY").to_matchable(),
-                        Ref::new("QuotedLiteralSegment").to_matchable(),
-                    ])
-                    .config(|this| this.optional())
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("TERMINATED").to_matchable(),
-                        Ref::keyword("BY").to_matchable(),
-                        Ref::new("QuotedLiteralSegment").to_matchable(),
-                    ])
-                    .config(|this| this.optional())
-                    .to_matchable(),
-                ])
-                .config(|this| this.optional())
-                .to_matchable(),
+                Ref::new("FileFormatGrammar").optional().to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("IGNORE").to_matchable(),
                     Ref::new("NumericLiteralSegment").to_matchable(),
@@ -3870,12 +3915,7 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .config(|this| this.optional())
                 .to_matchable(),
-                Sequence::new(vec![
-                    Ref::keyword("SET").to_matchable(),
-                    Ref::new("Expression_B_Grammar").to_matchable(),
-                ])
-                .config(|this| this.optional())
-                .to_matchable(),
+                Ref::new("SetClauseListSegment").optional().to_matchable(),
             ])
             .to_matchable()
         })
@@ -4668,6 +4708,7 @@ pub fn raw_dialect() -> Dialect {
                 Ref::new("SetAssignmentStatementSegment").to_matchable(),
                 Ref::new("SetDefaultRoleStatementSegment").to_matchable(),
                 Ref::new("IfExpressionStatement").to_matchable(),
+                Ref::new("CaseStatementSegment").to_matchable(),
                 Ref::new("WhileStatementSegment").to_matchable(),
                 Ref::new("IterateStatementSegment").to_matchable(),
                 Ref::new("RepeatStatementSegment").to_matchable(),
@@ -5040,159 +5081,11 @@ fn union_alter_table_option() -> Matchable {
 /// The trailing MySQL/MariaDB table options: repeated table options plus the
 /// optional `PARTITION BY` clause with its partition/subpartition definitions.
 pub(crate) fn create_table_options() -> Matchable {
-    let partition_by = Sequence::new(vec![
-        Ref::keyword("PARTITION").to_matchable(),
-        Ref::keyword("BY").to_matchable(),
-        one_of(vec![
-            partition_scheme(false),
-            Sequence::new(vec![
-                one_of(vec![
-                    Ref::keyword("RANGE").to_matchable(),
-                    Ref::keyword("LIST").to_matchable(),
-                ])
-                .to_matchable(),
-                one_of(vec![
-                    Ref::new("ExpressionSegment").to_matchable(),
-                    Bracketed::new(vec![
-                        Delimited::new(vec![Ref::new("ColumnReferenceSegment").to_matchable()])
-                            .to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
-            ])
-            .to_matchable(),
-        ])
-        .to_matchable(),
-        Sequence::new(vec![
-            Ref::keyword("PARTITIONS").to_matchable(),
-            Ref::new("NumericLiteralSegment").to_matchable(),
-        ])
-        .config(|this| this.optional())
-        .to_matchable(),
-        Sequence::new(vec![
-            Ref::keyword("SUBPARTITION").to_matchable(),
-            Ref::keyword("BY").to_matchable(),
-            partition_scheme(true),
-            Sequence::new(vec![
-                Ref::keyword("SUBPARTITIONS").to_matchable(),
-                Ref::new("NumericLiteralSegment").to_matchable(),
-            ])
-            .config(|this| this.optional())
-            .to_matchable(),
-        ])
-        .config(|this| this.optional())
-        .to_matchable(),
-        AnyNumberOf::new(vec![
-            Bracketed::new(vec![
-                Delimited::new(vec![
-                    Sequence::new(vec![
-                        Ref::keyword("PARTITION").to_matchable(),
-                        Ref::new("ColumnReferenceSegment").to_matchable(),
-                        AnyNumberOf::new(vec![
-                            Sequence::new(vec![
-                                Ref::keyword("VALUES").to_matchable(),
-                                one_of(vec![
-                                    Sequence::new(vec![
-                                        Ref::keyword("LESS").to_matchable(),
-                                        Ref::keyword("THAN").to_matchable(),
-                                        one_of(vec![
-                                            Ref::keyword("MAXVALUE").to_matchable(),
-                                            Bracketed::new(vec![
-                                                one_of(vec![
-                                                    Ref::new("ExpressionSegment").to_matchable(),
-                                                    Ref::new("ColumnReferenceSegment")
-                                                        .to_matchable(),
-                                                    Ref::new("NumericLiteralSegment")
-                                                        .to_matchable(),
-                                                    Ref::new("LiteralGrammar").to_matchable(),
-                                                ])
-                                                .to_matchable(),
-                                            ])
-                                            .to_matchable(),
-                                        ])
-                                        .to_matchable(),
-                                    ])
-                                    .to_matchable(),
-                                    Sequence::new(vec![
-                                        Ref::keyword("IN").to_matchable(),
-                                        Bracketed::new(vec![
-                                            Delimited::new(vec![
-                                                one_of(vec![
-                                                    Ref::new("LiteralGrammar").to_matchable(),
-                                                    Ref::new("ObjectReferenceSegment")
-                                                        .to_matchable(),
-                                                ])
-                                                .to_matchable(),
-                                            ])
-                                            .to_matchable(),
-                                        ])
-                                        .to_matchable(),
-                                    ])
-                                    .to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                            table_option(false),
-                            Sequence::new(vec![
-                                Ref::keyword("SUBPARTITION").optional().to_matchable(),
-                                Ref::new("LiteralGrammar").to_matchable(),
-                                AnyNumberOf::new(vec![
-                                    Sequence::new(vec![
-                                        Ref::keyword("VALUES").to_matchable(),
-                                        one_of(vec![
-                                            Sequence::new(vec![
-                                                Ref::keyword("LESS").to_matchable(),
-                                                Ref::keyword("THAN").to_matchable(),
-                                                one_of(vec![
-                                                    Ref::keyword("MAXVALUE").to_matchable(),
-                                                    Bracketed::new(vec![
-                                                        Ref::new("ExpressionSegment")
-                                                            .to_matchable(),
-                                                    ])
-                                                    .to_matchable(),
-                                                    Bracketed::new(vec![
-                                                        Ref::new("ColumnReferenceSegment")
-                                                            .to_matchable(),
-                                                    ])
-                                                    .to_matchable(),
-                                                ])
-                                                .to_matchable(),
-                                            ])
-                                            .to_matchable(),
-                                            Sequence::new(vec![
-                                                Ref::keyword("IN").to_matchable(),
-                                                Bracketed::new(vec![
-                                                    Ref::new("ObjectReferenceSegment")
-                                                        .to_matchable(),
-                                                ])
-                                                .to_matchable(),
-                                            ])
-                                            .to_matchable(),
-                                        ])
-                                        .to_matchable(),
-                                    ])
-                                    .to_matchable(),
-                                    table_option(false),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
-            ])
-            .to_matchable(),
-        ])
-        .to_matchable(),
+    AnyNumberOf::new(vec![
+        table_option(true),
+        Ref::new("PartitionByGrammar").to_matchable(),
     ])
-    .to_matchable();
-
-    AnyNumberOf::new(vec![table_option(true), partition_by]).to_matchable()
+    .to_matchable()
 }
 
 /// Build ALTER TABLE partition actions shared by MySQL and MariaDB. MariaDB
@@ -5733,7 +5626,12 @@ pub(crate) fn create_procedure_grammar(allow_or_replace: bool) -> Matchable {
     items.extend([
         Ref::keyword("PROCEDURE").to_matchable(),
         Ref::new("IfNotExistsGrammar").optional().to_matchable(),
-        Ref::new("FunctionNameSegment").to_matchable(),
+        one_of(vec![
+            Ref::new("FunctionNameSegment").to_matchable(),
+            // A quoted name is accepted with the `ANSI_QUOTES` SQL mode.
+            Ref::new("DoubleQuotedIdentifierSegment").to_matchable(),
+        ])
+        .to_matchable(),
         Ref::new("ProcedureParameterListGrammar")
             .optional()
             .to_matchable(),
@@ -5964,6 +5862,7 @@ fn authentication_grammar() -> Delimited {
             Ref::keyword("IDENTIFIED").to_matchable(),
             one_of(vec![
                 identified_by(),
+                Ref::new("AuthenticationViaGrammar").to_matchable(),
                 Sequence::new(vec![
                     keywords("BY PASSWORD"),
                     Ref::new("QuotedLiteralSegment").to_matchable(),
@@ -6007,6 +5906,35 @@ fn authentication_grammar() -> Delimited {
     .config(|this| this.delimiter(Ref::keyword("AND")))
 }
 
+/// The whole line of a client command such as `source dump.sql` or `\! ls`. It is not SQL.
+fn client_command(script: &str) -> Option<&str> {
+    // This runs for every statement, so look for the end of the line only when it is needed.
+    let command = script.split_whitespace().next()?;
+    if command.starts_with('\\') {
+        return script.lines().next();
+    }
+    let is_use = command.eq_ignore_ascii_case("USE");
+    if !is_use && !is_one_of(command, &["SOURCE", "SYSTEM", "TEE"]) {
+        return None;
+    }
+
+    let line = script.lines().next()?;
+    let mut words = line.split_whitespace().skip(1);
+    let argument = words.next()?;
+    if !is_use {
+        return Some(line);
+    }
+    // The client also takes `USE db` without a delimiter.
+    let is_name = argument
+        .trim_matches('`')
+        .chars()
+        .all(|c| c.is_alphanumeric() || "_$-".contains(c));
+    let next_statement_follows = script[line.len()..]
+        .trim_start()
+        .starts_with(|c: char| c.is_alphanumeric() || "-#/".contains(c));
+    (is_name && words.next().is_none() && next_statement_follows).then_some(line)
+}
+
 /// `BY {RANDOM PASSWORD | 'password'}`
 fn identified_by() -> Matchable {
     Sequence::new(vec![
@@ -6020,7 +5948,7 @@ fn identified_by() -> Matchable {
     .to_matchable()
 }
 
-fn authentication_plugin() -> Matchable {
+pub(crate) fn authentication_plugin() -> Matchable {
     one_of(vec![
         Ref::new("ObjectReferenceSegment").to_matchable(),
         Ref::new("QuotedLiteralSegment").to_matchable(),
@@ -6110,19 +6038,8 @@ const STATIC_PRIVILEGES: &[&str] = &[
     "USAGE",
 ];
 
-/// Match the keywords of a space separated phrase, e.g. `SHOW VIEW`.
-fn keywords(phrase: &'static str) -> Matchable {
-    Sequence::new(
-        phrase
-            .split(' ')
-            .map(|keyword| Ref::keyword(keyword).to_matchable())
-            .collect(),
-    )
-    .to_matchable()
-}
-
 /// Match any one of the space separated keywords.
-fn any_keyword(choices: &'static str) -> AnyNumberOf {
+pub(crate) fn any_keyword(choices: &'static str) -> AnyNumberOf {
     one_of(
         choices
             .split(' ')
@@ -6345,6 +6262,134 @@ fn show_statement_grammar() -> Matchable {
             keywords("MASTER STATUS"),
             keywords("SLAVE HOSTS"),
             any_keyword("PLUGINS PRIVILEGES PROFILES REPLICAS").to_matchable(),
+        ])
+        .to_matchable(),
+    ])
+    .to_matchable()
+}
+
+fn partition_by() -> Matchable {
+    let less_than = || {
+        Sequence::new(vec![
+            Ref::keyword("LESS").to_matchable(),
+            Ref::keyword("THAN").to_matchable(),
+            one_of(vec![
+                Ref::keyword("MAXVALUE").to_matchable(),
+                Bracketed::new(vec![
+                    Delimited::new(vec![
+                        Ref::keyword("MAXVALUE").to_matchable(),
+                        Ref::new("ExpressionSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable()
+    };
+
+    Sequence::new(vec![
+        Ref::keyword("PARTITION").to_matchable(),
+        Ref::keyword("BY").to_matchable(),
+        one_of(vec![
+            partition_scheme(false),
+            Sequence::new(vec![
+                one_of(vec![
+                    Ref::keyword("RANGE").to_matchable(),
+                    Ref::keyword("LIST").to_matchable(),
+                ])
+                .to_matchable(),
+                one_of(vec![
+                    Ref::new("ExpressionSegment").to_matchable(),
+                    Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+        Sequence::new(vec![
+            Ref::keyword("PARTITIONS").to_matchable(),
+            Ref::new("NumericLiteralSegment").to_matchable(),
+        ])
+        .config(|this| this.optional())
+        .to_matchable(),
+        Sequence::new(vec![
+            Ref::keyword("SUBPARTITION").to_matchable(),
+            Ref::keyword("BY").to_matchable(),
+            partition_scheme(true),
+            Sequence::new(vec![
+                Ref::keyword("SUBPARTITIONS").to_matchable(),
+                Ref::new("NumericLiteralSegment").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+        ])
+        .config(|this| this.optional())
+        .to_matchable(),
+        AnyNumberOf::new(vec![
+            Bracketed::new(vec![
+                Delimited::new(vec![
+                    Sequence::new(vec![
+                        Ref::keyword("PARTITION").to_matchable(),
+                        Ref::new("ColumnReferenceSegment").to_matchable(),
+                        AnyNumberOf::new(vec![
+                            Sequence::new(vec![
+                                Ref::keyword("VALUES").to_matchable(),
+                                one_of(vec![
+                                    less_than(),
+                                    Sequence::new(vec![
+                                        Ref::keyword("IN").to_matchable(),
+                                        Bracketed::new(vec![
+                                            Delimited::new(vec![
+                                                Ref::new("LiteralGrammar").to_matchable(),
+                                                Ref::new("ObjectReferenceSegment").to_matchable(),
+                                            ])
+                                            .to_matchable(),
+                                        ])
+                                        .to_matchable(),
+                                    ])
+                                    .to_matchable(),
+                                ])
+                                .to_matchable(),
+                            ])
+                            .to_matchable(),
+                            table_option(false),
+                            Sequence::new(vec![
+                                Ref::keyword("SUBPARTITION").optional().to_matchable(),
+                                Ref::new("LiteralGrammar").to_matchable(),
+                                AnyNumberOf::new(vec![
+                                    Sequence::new(vec![
+                                        Ref::keyword("VALUES").to_matchable(),
+                                        one_of(vec![
+                                            less_than(),
+                                            Sequence::new(vec![
+                                                Ref::keyword("IN").to_matchable(),
+                                                Bracketed::new(vec![
+                                                    Ref::new("ObjectReferenceSegment")
+                                                        .to_matchable(),
+                                                ])
+                                                .to_matchable(),
+                                            ])
+                                            .to_matchable(),
+                                        ])
+                                        .to_matchable(),
+                                    ])
+                                    .to_matchable(),
+                                    table_option(false),
+                                ])
+                                .to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
         ])
         .to_matchable(),
     ])

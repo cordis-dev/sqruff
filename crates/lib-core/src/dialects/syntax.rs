@@ -12,6 +12,7 @@ use std::iter::FromIterator;
     Clone,
     Copy,
     strum_macros::IntoStaticStr,
+    strum_macros::EnumCount,
     strum_macros::EnumString,
     strum_macros::EnumIter,
     Hash,
@@ -64,7 +65,9 @@ pub enum SyntaxKind {
     AlterDomainStatement,
     AlterDynamicTableColumnAction,
     AlterDynamicTableStatement,
+    AlterEventSessionStatement,
     AlterEventStatement,
+    AlterEventTriggerStatement,
     AlterExtensionStatement,
     AlterExternalTableStatement,
     AlterExternalVolumeStatement,
@@ -76,12 +79,15 @@ pub enum SyntaxKind {
     AlterFunctionStatement,
     AlterGroup,
     AlterIndexStatement,
+    AlterLanguageStatement,
+    AlterLoginStatement,
     AlterMaskingPolicy,
     AlterMasterKeyStatement,
     AlterMaterializedViewActionSegment,
     AlterMaterializedViewSetOptionsStatement,
     AlterMaterializedViewStatement,
     AlterNetworkPolicyStatement,
+    AlterOperatorFamilyStatement,
     AlterOptionSegment,
     AlterOrganizationStatement,
     AlterOwnerStatement,
@@ -99,11 +105,13 @@ pub enum SyntaxKind {
     AlterResourceMonitorStatement,
     AlterRoleStatement,
     AlterRowAccessPolicyStatement,
+    AlterRuleStatement,
     AlterSchemaStatement,
     AlterSecretStatement,
     AlterSecurityPolicyStatement,
     AlterSequenceOptionsSegment,
     AlterSequenceStatement,
+    AlterServerRoleStatement,
     AlterSessionPolicyStatement,
     AlterSessionSetStatement,
     AlterSessionStatement,
@@ -180,6 +188,7 @@ pub enum SyntaxKind {
     AvroFileFormatTypeParameters,
     AzureBlobStorageExternalStageParameters,
     BackQuote,
+    BackupStatement,
     BackupStorageRedundancy,
     BareFunction,
     BareMagicCell,
@@ -217,6 +226,7 @@ pub enum SyntaxKind {
     CallWithAnonymousProcedure,
     Caret,
     CaseExpression,
+    CaseStatement,
     CastExpression,
     CastingOperator,
     CatalogReference,
@@ -229,6 +239,7 @@ pub enum SyntaxKind {
     CheckConstraintGrammar,
     CheckOptionClause,
     CheckTableStatement,
+    CheckpointStatement,
     ChecksumTableStatement,
     ClearCache,
     CloseCursorStatement,
@@ -305,9 +316,11 @@ pub enum SyntaxKind {
     CopyOptionsForColumns,
     CopyStatement,
     CopyToStatement,
+    CreateAccessMethodStatement,
     CreateAdapterScript,
     CreateAggregateStatement,
     CreateAlertStatement,
+    CreateAssemblyStatement,
     CreateAssignmentStatement,
     CreateAuthenticationPolicySegment,
     CreateCapacityStatement,
@@ -321,6 +334,7 @@ pub enum SyntaxKind {
     CreateConnection,
     CreateConnectionStatement,
     CreateConsumerGroupStatement,
+    CreateConversionStatement,
     CreateCortexSearchServiceStatement,
     CreateCredentialStatement,
     CreateDataMetricFunctionStatement,
@@ -334,8 +348,10 @@ pub enum SyntaxKind {
     CreateDcmProjectStatement,
     CreateDictionaryStatement,
     CreateDomainStatement,
+    CreateEventSessionStatement,
     CreateEventStatement,
     CreateEventTableStatement,
+    CreateEventTriggerStatement,
     CreateExtensionStatement,
     CreateExternalDataSourceStatement,
     CreateExternalFileFormat,
@@ -354,6 +370,7 @@ pub enum SyntaxKind {
     CreateFunctionStatement,
     CreateGroup,
     CreateIndexStatement,
+    CreateLanguageStatement,
     CreateLibraryStatement,
     CreateLoginStatement,
     CreateMasterKeyStatement,
@@ -361,6 +378,8 @@ pub enum SyntaxKind {
     CreateMaterializedViewStatement,
     CreateMcpServerStatement,
     CreateModelStatement,
+    CreateOperatorClassStatement,
+    CreateOperatorFamilyStatement,
     CreateOperatorStatement,
     CreateOptionSegment,
     CreatePartitionFunctionStatement,
@@ -376,6 +395,7 @@ pub enum SyntaxKind {
     CreateRoleStatement,
     CreateRoutineLoadStatement,
     CreateRowAccessPolicyStatement,
+    CreateRuleStatement,
     CreateSchemaStatement,
     CreateScriptingLuaScript,
     CreateSearchIndexStatement,
@@ -396,6 +416,7 @@ pub enum SyntaxKind {
     CreateStageStatement,
     CreateStatement,
     CreateStatisticsStatement,
+    CreateStorageVaultStatement,
     CreateStreamStatement,
     CreateStreamlitStatement,
     CreateSubscription,
@@ -411,6 +432,7 @@ pub enum SyntaxKind {
     CreateTableUsingStatement,
     CreateTaskStatement,
     CreateTextSearchConfigurationStatement,
+    CreateTransformStatement,
     CreateTrigger,
     CreateTriggerStatement,
     CreateTypeStatement,
@@ -498,6 +520,7 @@ pub enum SyntaxKind {
     DoubleQuote,
     DoubleVerticalBar,
     DropAggregateStatement,
+    DropAssemblyStatement,
     DropAssignmentStatement,
     DropCapacityStatement,
     DropCastStatement,
@@ -513,7 +536,9 @@ pub enum SyntaxKind {
     DropDictionaryStatement,
     DropDomainStatement,
     DropDynamicTableSegment,
+    DropEventSessionStatement,
     DropEventStatement,
+    DropEventTriggerStatement,
     DropExtensionStatement,
     DropExternalTableStatement,
     DropExternalVolumeStatement,
@@ -522,6 +547,7 @@ pub enum SyntaxKind {
     DropFunctionStatement,
     DropIcebergTableStatement,
     DropIndexStatement,
+    DropLoginStatement,
     DropMasterKeyStatement,
     DropMaterializedViewStatement,
     DropModelStatement,
@@ -540,11 +566,13 @@ pub enum SyntaxKind {
     DropRlsPolicyStatement,
     DropRoleStatement,
     DropRowAccessPolicyStatement,
+    DropRuleStatement,
     DropSchemaStatement,
     DropScriptStatement,
     DropSearchIndexStatement,
     DropSecurityPolicy,
     DropSequenceStatement,
+    DropServerRoleStatement,
     DropSettingProfileStatement,
     DropStatement,
     DropStatisticsStatement,
@@ -706,6 +734,7 @@ pub enum SyntaxKind {
     GrantRevokeSystemPrivileges,
     GrantStatement,
     GrantToSegment,
+    GraphMatchPattern,
     GraphTableConstraint,
     GroupAndOrderbyClause,
     GroupbyClause,
@@ -1132,6 +1161,7 @@ pub enum SyntaxKind {
     RowMovementClause,
     S3ExternalStageParameters,
     SampleExpression,
+    SavepointStatement,
     ScalingPolicy,
     SchemaObjectProperties,
     SchemaPrivilegesSegment,
@@ -1300,6 +1330,7 @@ pub enum SyntaxKind {
     TableOptions,
     TableReference,
     TableSpecificationSegment,
+    TableStatement,
     TableTtlSegment,
     TableTypeSchema,
     TablespaceReference,
@@ -1319,6 +1350,7 @@ pub enum SyntaxKind {
     TimeZoneGrammar,
     TimeseriesClauseStatement,
     TimingPointSection,
+    ToggleTriggerStatement,
     TraceLevelEquals,
     TransactionStatement,
     TransactionalStatement,
@@ -1382,6 +1414,7 @@ pub enum SyntaxKind {
     VersionIdentifier,
     VerticalBar,
     ViewReference,
+    VirtualTableArguments,
     VolumeReference,
     WaitOption,
     WaitforStatement,
@@ -1440,8 +1473,12 @@ impl SyntaxKind {
     }
 }
 
+/// Enough 64-bit words to hold one bit per [`SyntaxKind`].
+const SYNTAX_SET_WORDS: usize =
+    <SyntaxKind as strum::EnumCount>::COUNT.div_ceil(u64::BITS as usize);
+
 #[derive(Clone, PartialEq, Eq, Default)]
-pub struct SyntaxSet([u64; 22]);
+pub struct SyntaxSet([u64; SYNTAX_SET_WORDS]);
 
 impl std::fmt::Debug for SyntaxSet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -1450,7 +1487,7 @@ impl std::fmt::Debug for SyntaxSet {
 }
 
 impl SyntaxSet {
-    pub const EMPTY: SyntaxSet = Self([0; 22]);
+    pub const EMPTY: SyntaxSet = Self([0; SYNTAX_SET_WORDS]);
     const SLICE_BITS: u16 = u64::BITS as u16;
 
     pub const fn new(kinds: &[SyntaxKind]) -> Self {
@@ -1469,11 +1506,6 @@ impl SyntaxSet {
         let kind = kind as u16;
 
         let index = (kind / Self::SLICE_BITS) as usize;
-
-        debug_assert!(
-            index < Self::EMPTY.0.len(),
-            "Index out of bounds. Increase the size of the bitset array."
-        );
 
         let shift = kind % Self::SLICE_BITS;
         let mask = 1 << shift;

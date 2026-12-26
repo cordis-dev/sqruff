@@ -18,7 +18,7 @@ use sqruff_lib_core::parser::segments::generator::SegmentGenerator;
 use sqruff_lib_core::parser::segments::meta::MetaSegment;
 use sqruff_lib_core::parser::types::ParseMode;
 
-use super::ansi;
+use super::ansi::{self, is_one_of};
 use super::oracle_keywords::{ORACLE_RESERVED_KEYWORDS, ORACLE_UNRESERVED_KEYWORDS};
 use sqruff_lib_core::dialects::init::DialectConfig;
 use sqruff_lib_core::value::Value;
@@ -36,6 +36,8 @@ pub fn dialect(config: Option<&Value>) -> Dialect {
 pub fn raw_dialect() -> Dialect {
     let mut oracle = ansi::raw_dialect();
     oracle.name = DialectKind::Oracle;
+    oracle.client_command = Some(|script| sqlplus_command(script).or_else(|| java_source(script)));
+    oracle.is_slash_terminated = Some(is_plsql_unit);
 
     // ---- Keywords ----
     oracle.update_keywords_set_from_multiline_string("reserved_keywords", ORACLE_RESERVED_KEYWORDS);
@@ -48,6 +50,14 @@ pub fn raw_dialect() -> Dialect {
     oracle
         .sets_mut("unreserved_keywords")
         .retain(|keyword| !reserved_keywords.contains(keyword));
+    oracle.add_parser_keywords([
+        "AUTOMATIC",
+        "HASH",
+        "LIST",
+        "PARTITIONS",
+        "REFERENCE",
+        "SUBPARTITIONS",
+    ]);
 
     oracle.sets_mut("bare_functions").clear();
     oracle.sets_mut("bare_functions").extend([
@@ -2273,11 +2283,22 @@ pub fn raw_dialect() -> Dialect {
                             Ref::new("OraclePhysicalAttributesSegment")
                                 .optional()
                                 .to_matchable(),
+                            Sequence::new(vec![
+                                Ref::new("TablePartitioningGrammar").to_matchable(),
+                                Ref::new("OraclePhysicalAttributesSegment")
+                                    .optional()
+                                    .to_matchable(),
+                            ])
+                            .config(|this| this.optional())
+                            .to_matchable(),
                         ])
                         .to_matchable(),
                         Sequence::new(vec![
                             Ref::new("OnCommitGrammar").optional().to_matchable(),
                             Ref::new("OraclePhysicalAttributesSegment")
+                                .optional()
+                                .to_matchable(),
+                            Ref::new("TablePartitioningGrammar")
                                 .optional()
                                 .to_matchable(),
                             Ref::keyword("AS").to_matchable(),
@@ -2298,6 +2319,21 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .to_matchable()
             })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "TablePartitioningGrammar".into(),
+            Sequence::new(vec![
+                partition_scheme("PARTITION", "PARTITIONS").to_matchable(),
+                partition_scheme("SUBPARTITION", "SUBPARTITIONS")
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                partition_definitions(
+                    "PARTITION",
+                    vec![partition_definitions("SUBPARTITION", vec![])],
+                ),
+            ])
             .to_matchable()
             .into(),
         ),
@@ -2328,22 +2364,6 @@ pub fn raw_dialect() -> Dialect {
                     Ref::new("OracleIndexPhysicalAttributesSegment")
                         .optional()
                         .to_matchable(),
-                ])
-                .to_matchable()
-            })
-            .to_matchable()
-            .into(),
-        ),
-        // ColumnDefinitionSegment
-        (
-            "ColumnDefinitionSegment".into(),
-            NodeMatcher::new(SyntaxKind::OracleColumnDefinition, |_| {
-                Sequence::new(vec![
-                    Ref::new("SingleIdentifierGrammar").to_matchable(),
-                    Ref::new("DatatypeSegment").optional().to_matchable(),
-                    AnyNumberOf::new(vec![Ref::new("ColumnConstraintSegment").to_matchable()])
-                        .to_matchable(),
-                    Ref::new("IdentityClauseGrammar").optional().to_matchable(),
                 ])
                 .to_matchable()
             })
@@ -2426,6 +2446,46 @@ pub fn raw_dialect() -> Dialect {
             .to_matchable()
             .into(),
         ),
+        (
+            "SetTransactionStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::OracleTransactionStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("SET").to_matchable(),
+                    one_of(vec![
+                        Sequence::new(vec![
+                            Ref::keyword("TRANSACTION").to_matchable(),
+                            ansi::optional_sequence(vec![ansi::any_keywords(&[
+                                "READ ONLY",
+                                "READ WRITE",
+                                "ISOLATION LEVEL SERIALIZABLE",
+                                "ISOLATION LEVEL READ COMMITTED",
+                            ])]),
+                            Sequence::new(vec![
+                                Ref::keyword("NAME").to_matchable(),
+                                Ref::new("QuotedLiteralSegment").to_matchable(),
+                            ])
+                            .config(|this| this.optional())
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("ROLE").to_matchable(),
+                            Delimited::new(vec![
+                                Ref::keyword("ALL").to_matchable(),
+                                Ref::keyword("NONE").to_matchable(),
+                                Ref::new("RoleReferenceSegment").to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
         // CreateProcedureStatementSegment
         (
             "CreateProcedureStatementSegment".into(),
@@ -2478,11 +2538,26 @@ pub fn raw_dialect() -> Dialect {
                             config.optional();
                         })
                         .to_matchable(),
-                    Ref::new("BeginEndSegment").optional().to_matchable(),
+                    Ref::new("RoutineBodyGrammar").optional().to_matchable(),
                     Ref::new("DelimiterGrammar").optional().to_matchable(),
                 ])
                 .to_matchable()
             })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "RoutineBodyGrammar".into(),
+            one_of(vec![
+                Sequence::new(vec![
+                    Ref::keyword("LANGUAGE").to_matchable(),
+                    Ref::keyword("JAVA").to_matchable(),
+                    Ref::keyword("NAME").to_matchable(),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                ])
+                .to_matchable(),
+                Ref::new("BeginEndSegment").to_matchable(),
+            ])
             .to_matchable()
             .into(),
         ),
@@ -2951,20 +3026,7 @@ pub fn raw_dialect() -> Dialect {
                         config.optional();
                     })
                     .to_matchable(),
-                    one_of(vec![
-                        Sequence::new(vec![
-                            Ref::keyword("LANGUAGE").to_matchable(),
-                            Ref::keyword("JAVA").to_matchable(),
-                            Ref::keyword("NAME").to_matchable(),
-                            Ref::new("QuotedLiteralSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Ref::new("BeginEndSegment").to_matchable(),
-                    ])
-                    .config(|config| {
-                        config.optional();
-                    })
-                    .to_matchable(),
+                    Ref::new("RoutineBodyGrammar").optional().to_matchable(),
                     Ref::new("DelimiterGrammar").optional().to_matchable(),
                 ])
                 .to_matchable()
@@ -4344,6 +4406,7 @@ pub fn raw_dialect() -> Dialect {
         .grammar("DatatypeSegment")
         .match_grammar(&oracle)
         .unwrap();
+    oracle.replace_grammar("WhereClauseSegment", ansi::where_or_current_of_clause());
     oracle.replace_grammar(
         "DatatypeSegment",
         one_of(vec![
@@ -4696,6 +4759,9 @@ pub fn raw_dialect() -> Dialect {
         ansi::statement_segment().copy(
             Some(vec![
                 Ref::new("CommentStatementSegment").to_matchable(),
+                Ref::new("AlterUserStatementSegment").to_matchable(),
+                Ref::new("SetTransactionStatementSegment").to_matchable(),
+                Ref::new("LockTableStatementSegment").to_matchable(),
                 Ref::new("CreateProcedureStatementSegment").to_matchable(),
                 Ref::new("DropProcedureStatementSegment").to_matchable(),
                 Ref::new("AlterFunctionStatementSegment").to_matchable(),
@@ -5931,9 +5997,11 @@ pub fn raw_dialect() -> Dialect {
                             config.optional();
                         })
                         .to_matchable(),
-                        AnyNumberOf::new(vec![Ref::new("ColumnConstraintSegment").to_matchable()])
-                            .to_matchable(),
-                        Ref::new("IdentityClauseGrammar").optional().to_matchable(),
+                        AnyNumberOf::new(vec![
+                            Ref::new("ColumnConstraintSegment").to_matchable(),
+                            Ref::new("IdentityClauseGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
                     ])
                     .to_matchable(),
                     // Column with only constraints (no data type)
@@ -6193,121 +6261,161 @@ pub fn raw_dialect() -> Dialect {
         .into(),
     )]);
 
-    // ---- CreateUserStatementSegment ----
-    // SQLFluff: CREATE USER with IDENTIFIED BY/EXTERNALLY/GLOBALLY
-    oracle.add([(
-        "CreateUserStatementSegment".into(),
-        NodeMatcher::new(SyntaxKind::OracleCreateUserStatement, |_| {
-            Sequence::new(vec![
-                Ref::keyword("CREATE").to_matchable(),
-                Ref::keyword("USER").to_matchable(),
-                Ref::new("IfNotExistsGrammar").optional().to_matchable(),
-                Ref::new("RoleReferenceSegment").to_matchable(),
-                one_of(vec![
-                    Sequence::new(vec![
-                        Ref::keyword("IDENTIFIED").to_matchable(),
-                        one_of(vec![
-                            Sequence::new(vec![
-                                Ref::keyword("BY").to_matchable(),
-                                Ref::new("SingleIdentifierGrammar").to_matchable(),
+    oracle.add([
+        (
+            "UserOptionsGrammar".into(),
+            AnyNumberOf::new(vec![
+                Ref::new("DefaultCollationClauseGrammar").to_matchable(),
+                Sequence::new(vec![
+                    one_of(vec![
+                        Sequence::new(vec![
+                            Ref::keyword("DEFAULT").to_matchable(),
+                            Ref::keyword("TABLESPACE").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("LOCAL").optional().to_matchable(),
+                            Ref::keyword("TEMPORARY").to_matchable(),
+                            Ref::keyword("TABLESPACE").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("QUOTA").to_matchable(),
+                            one_of(vec![
+                                Ref::new("SizeClauseGrammar").to_matchable(),
+                                Ref::keyword("UNLIMITED").to_matchable(),
                             ])
                             .to_matchable(),
-                            Sequence::new(vec![
-                                one_of(vec![
-                                    Ref::keyword("EXTERNALLY").to_matchable(),
-                                    Ref::keyword("GLOBALLY").to_matchable(),
-                                ])
-                                .to_matchable(),
-                                Sequence::new(vec![
-                                    Ref::keyword("AS").to_matchable(),
-                                    one_of(vec![
-                                        Ref::new("QuotedIdentifierSegment").to_matchable(),
-                                        Ref::new("SingleQuotedIdentifierSegment").to_matchable(),
-                                    ])
-                                    .to_matchable(),
-                                ])
-                                .config(|config| {
-                                    config.optional();
-                                })
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
+                            Ref::keyword("ON").to_matchable(),
                         ])
                         .to_matchable(),
                     ])
                     .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("NO").to_matchable(),
-                        Ref::keyword("AUTHENTICATION").to_matchable(),
+                    Ref::new("ObjectReferenceSegment").to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("PROFILE").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("DEFAULT").to_matchable(),
+                        Ref::new("ObjectReferenceSegment").to_matchable(),
                     ])
                     .to_matchable(),
                 ])
                 .to_matchable(),
-                AnyNumberOf::new(vec![
-                    Sequence::new(vec![
-                        Ref::keyword("DEFAULT").to_matchable(),
-                        Ref::keyword("TABLESPACE").to_matchable(),
-                        Ref::new("ObjectReferenceSegment").to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("PASSWORD").to_matchable(),
+                    Ref::keyword("EXPIRE").to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("ACCOUNT").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("LOCK").to_matchable(),
+                        Ref::keyword("UNLOCK").to_matchable(),
                     ])
                     .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("TEMPORARY").to_matchable(),
-                        Ref::keyword("TABLESPACE").to_matchable(),
-                        Ref::new("ObjectReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("QUOTA").to_matchable(),
-                        one_of(vec![
-                            Ref::new("NumericLiteralSegment").to_matchable(),
-                            Ref::keyword("UNLIMITED").to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Ref::keyword("ON").to_matchable(),
-                        Ref::new("ObjectReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("PROFILE").to_matchable(),
-                        one_of(vec![
-                            Ref::keyword("DEFAULT").to_matchable(),
-                            Ref::new("ObjectReferenceSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("PASSWORD").to_matchable(),
-                        Ref::keyword("EXPIRE").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("ACCOUNT").to_matchable(),
-                        one_of(vec![
-                            Ref::keyword("LOCK").to_matchable(),
-                            Ref::keyword("UNLOCK").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("CONTAINER").to_matchable(),
-                        Ref::new("EqualsSegment").to_matchable(),
-                        one_of(vec![
-                            Ref::keyword("CURRENT").to_matchable(),
-                            Ref::keyword("ALL").to_matchable(),
-                        ])
-                        .to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("ENABLE").to_matchable(),
+                    Ref::keyword("EDITIONS").to_matchable(),
+                ])
+                .to_matchable(),
+                oracle_container_clause(),
+                Sequence::new(vec![
+                    Ref::keyword("READ").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("ONLY").to_matchable(),
+                        Ref::keyword("WRITE").to_matchable(),
                     ])
                     .to_matchable(),
                 ])
                 .to_matchable(),
             ])
             .to_matchable()
-        })
-        .to_matchable()
-        .into(),
-    )]);
+            .into(),
+        ),
+        (
+            "LockTableStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::LockTableStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("LOCK").to_matchable(),
+                    Ref::keyword("TABLE").to_matchable(),
+                    Delimited::new(vec![Ref::new("TableReferenceSegment").to_matchable()])
+                        .to_matchable(),
+                    Ref::keyword("IN").to_matchable(),
+                    ansi::any_keywords(&[
+                        "ROW SHARE",
+                        "ROW EXCLUSIVE",
+                        "SHARE",
+                        "SHARE UPDATE",
+                        "SHARE ROW EXCLUSIVE",
+                        "EXCLUSIVE",
+                    ]),
+                    Ref::keyword("MODE").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("NOWAIT").to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("WAIT").to_matchable(),
+                            Ref::new("NumericLiteralSegment").to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .config(|config| config.optional())
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "AlterUserStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::AlterUserStatement, |_| {
+                // Unlike a name, a password without quotes is case-sensitive.
+                let password = one_of(vec![
+                    TypedParser::new(SyntaxKind::Word, SyntaxKind::PasswordLiteral).to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                ])
+                .to_matchable();
+
+                Sequence::new(vec![
+                    Ref::keyword("ALTER").to_matchable(),
+                    Ref::keyword("USER").to_matchable(),
+                    Ref::new("IfExistsGrammar").optional().to_matchable(),
+                    Ref::new("RoleReferenceSegment").to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("IDENTIFIED").to_matchable(),
+                        Ref::keyword("BY").to_matchable(),
+                        password.clone(),
+                        Sequence::new(vec![Ref::keyword("REPLACE").to_matchable(), password])
+                            .config(|config| config.optional())
+                            .to_matchable(),
+                    ])
+                    .config(|config| config.optional())
+                    .to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("DEFAULT").to_matchable(),
+                        Ref::keyword("ROLE").to_matchable(),
+                        one_of(vec![
+                            Ref::keyword("ALL").to_matchable(),
+                            Ref::keyword("NONE").to_matchable(),
+                            Delimited::new(vec![Ref::new("RoleReferenceSegment").to_matchable()])
+                                .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .config(|config| config.optional())
+                    .to_matchable(),
+                    Ref::new("UserOptionsGrammar").optional().to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+    ]);
 
     // ---- AlterSessionStatementSegment: add ROW ARCHIVAL VISIBILITY and CONTAINER ----
     // SQLFluff has many SET options; our simplified version adds the missing ones
@@ -7240,85 +7348,7 @@ pub fn raw_dialect() -> Dialect {
                     .to_matchable(),
                 ])
                 .to_matchable(),
-                AnyNumberOf::new(vec![
-                    Ref::new("DefaultCollationClauseGrammar").to_matchable(),
-                    Sequence::new(vec![
-                        one_of(vec![
-                            Sequence::new(vec![
-                                Ref::keyword("DEFAULT").to_matchable(),
-                                Ref::keyword("TABLESPACE").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("LOCAL").optional().to_matchable(),
-                                Ref::keyword("TEMPORARY").to_matchable(),
-                                Ref::keyword("TABLESPACE").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("QUOTA").to_matchable(),
-                                one_of(vec![
-                                    Ref::new("SizeClauseGrammar").to_matchable(),
-                                    Ref::keyword("UNLIMITED").to_matchable(),
-                                ])
-                                .to_matchable(),
-                                Ref::keyword("ON").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Ref::new("ObjectReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("PROFILE").to_matchable(),
-                        one_of(vec![
-                            Ref::keyword("DEFAULT").to_matchable(),
-                            Ref::new("ObjectReferenceSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("PASSWORD").to_matchable(),
-                        Ref::keyword("EXPIRE").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("ACCOUNT").to_matchable(),
-                        one_of(vec![
-                            Ref::keyword("LOCK").to_matchable(),
-                            Ref::keyword("UNLOCK").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("ENABLE").to_matchable(),
-                        Ref::keyword("EDITIONS").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("CONTAINER").to_matchable(),
-                        Ref::new("EqualsSegment").to_matchable(),
-                        one_of(vec![
-                            Ref::keyword("CURRENT").to_matchable(),
-                            Ref::keyword("ALL").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("READ").to_matchable(),
-                        one_of(vec![
-                            Ref::keyword("ONLY").to_matchable(),
-                            Ref::keyword("WRITE").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
+                Ref::new("UserOptionsGrammar").optional().to_matchable(),
             ])
             .to_matchable()
         })
@@ -8587,6 +8617,89 @@ pub fn raw_dialect() -> Dialect {
     oracle
 }
 
+/// `PARTITION BY RANGE (a) INTERVAL (100)` or `PARTITION BY HASH (a) PARTITIONS 4`.
+fn partition_scheme(name: &'static str, plural: &'static str) -> Sequence {
+    let tablespaces = Sequence::new(vec![
+        Ref::keyword("STORE").to_matchable(),
+        Ref::keyword("IN").to_matchable(),
+        Bracketed::new(vec![
+            Delimited::new(vec![Ref::new("ObjectReferenceSegment").to_matchable()]).to_matchable(),
+        ])
+        .to_matchable(),
+    ])
+    .config(|this| this.optional())
+    .to_matchable();
+
+    Sequence::new(vec![
+        Ref::keyword(name).to_matchable(),
+        Ref::keyword("BY").to_matchable(),
+        one_of(vec![
+            Ref::keyword("RANGE").to_matchable(),
+            Ref::keyword("LIST").to_matchable(),
+            Ref::keyword("HASH").to_matchable(),
+            Ref::keyword("REFERENCE").to_matchable(),
+        ])
+        .to_matchable(),
+        Bracketed::new(vec![
+            Delimited::new(vec![Ref::new("ExpressionSegment").to_matchable()]).to_matchable(),
+        ])
+        .to_matchable(),
+        Sequence::new(vec![
+            Ref::keyword("INTERVAL").to_matchable(),
+            Bracketed::new(vec![Ref::new("ExpressionSegment").to_matchable()]).to_matchable(),
+        ])
+        .config(|this| this.optional())
+        .to_matchable(),
+        Ref::keyword("AUTOMATIC").optional().to_matchable(),
+        Sequence::new(vec![
+            Ref::keyword(plural).to_matchable(),
+            Ref::new("NumericLiteralSegment").to_matchable(),
+        ])
+        .config(|this| this.optional())
+        .to_matchable(),
+        tablespaces,
+    ])
+}
+
+/// `(PARTITION a VALUES LESS THAN (10) TABLESPACE b, ...)`
+fn partition_definitions(name: &'static str, parts: Vec<Matchable>) -> Matchable {
+    let mut definition = vec![
+        Ref::keyword(name).to_matchable(),
+        Ref::new("SingleIdentifierGrammar")
+            .optional()
+            .to_matchable(),
+        Sequence::new(vec![
+            Ref::keyword("VALUES").to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("LESS").to_matchable(),
+                Ref::keyword("THAN").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+            Bracketed::new(vec![
+                Delimited::new(vec![
+                    Ref::keyword("MAXVALUE").to_matchable(),
+                    Ref::keyword("DEFAULT").to_matchable(),
+                    Ref::new("ExpressionSegment").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .config(|this| this.optional())
+        .to_matchable(),
+        Ref::new("OraclePhysicalAttributesSegment")
+            .optional()
+            .to_matchable(),
+    ];
+    definition.extend(parts);
+    Bracketed::new(vec![
+        Delimited::new(vec![Sequence::new(definition).to_matchable()]).to_matchable(),
+    ])
+    .config(|this| this.optional())
+    .to_matchable()
+}
+
 fn oracle_access_object_reference() -> Matchable {
     Sequence::new(vec![
         one_of(vec![
@@ -8805,4 +8918,113 @@ fn oracle_revoke_statement() -> Matchable {
         .to_matchable(),
     ])
     .to_matchable()
+}
+
+/// Finds a SQL*Plus command, which ends with its line.
+fn sqlplus_command(script: &str) -> Option<&str> {
+    let line = script.lines().next()?;
+    let mut words = line.split([' ', '\t', ';']).filter(|word| !word.is_empty());
+    let command = words.next()?;
+    // In a script with only a part of a PL/SQL block these words can also be variables: `quit INT;`.
+    if command.eq_ignore_ascii_case("QUIT") {
+        return words
+            .next()
+            .is_none_or(|word| {
+                word.starts_with(|c: char| c.is_ascii_digit() || c == '&')
+                    || word.starts_with(':') && !word.starts_with(":=")
+                    || is_one_of(
+                        word,
+                        &[
+                            "COMMIT",
+                            "FAILURE",
+                            "ROLLBACK",
+                            "SQL.SQLCODE",
+                            "SUCCESS",
+                            "WARNING",
+                        ],
+                    )
+            })
+            .then_some(line);
+    }
+    let argument = words.next()?;
+    if !argument.starts_with(|c: char| c.is_alphanumeric() || "_'\"&:/".contains(c))
+        || argument.starts_with(":=")
+    {
+        return None;
+    }
+
+    let is_command = if is_one_of(command, &["CONN", "CONNECT"]) {
+        // Variables are often named `conn`: `conn utl_smtp.connection;`. A user name has no dot,
+        // except the one that ends a substitution variable: `conn &user./&password.`.
+        let user = argument.split(['/', '@']).next();
+        user.is_none_or(|user| user.starts_with('&') || !user.contains(['.', '%', '(']))
+            && !line.contains(":=")
+    } else if command.eq_ignore_ascii_case("SET") {
+        !is_one_of(
+            argument,
+            &["CONSTRAINT", "CONSTRAINTS", "ROLE", "SCAN", "TRANSACTION"],
+        )
+    } else if is_one_of(command, &["EXEC", "EXECUTE"]) {
+        // Dynamic SQL needs no space here: `EXECUTE IMMEDIATE(v_sql);`.
+        let first_name = argument
+            .split(|c: char| !c.is_alphanumeric() && !"_$#".contains(c))
+            .next();
+        first_name.is_none_or(|name| !name.eq_ignore_ascii_case("IMMEDIATE"))
+    } else {
+        is_one_of(command, &["DEFINE", "SPOOL", "UNDEFINE", "WHENEVER"])
+    };
+    is_command.then(|| with_continued_lines(script))
+}
+
+/// Finds a `CREATE JAVA SOURCE` statement, which ends with a line with only `/`.
+fn java_source(script: &str) -> Option<&str> {
+    let line = script.lines().next()?;
+    let mut words = line.split([' ', '\t', ';']).filter(|word| !word.is_empty());
+    let is_java_source = words.next()?.eq_ignore_ascii_case("CREATE")
+        && words.any(|word| word.eq_ignore_ascii_case("JAVA"))
+        && words
+            .next()
+            .is_some_and(|word| word.eq_ignore_ascii_case("SOURCE"));
+    if !is_java_source {
+        return None;
+    }
+    let end = script.match_indices("\n/").find(|(at, _)| {
+        script[at + 2..]
+            .lines()
+            .next()
+            .is_none_or(|rest| rest.trim().is_empty())
+    });
+    Some(end.map_or(script, |(at, slash)| &script[..at + slash.len()]))
+}
+
+/// Whether SQL*Plus reads the statement up to a line with only `/`, past each `;` in it.
+fn is_plsql_unit(script: &str) -> bool {
+    let mut words = script.split_whitespace();
+    let Some(first) = words.next() else {
+        return false;
+    };
+    if first.starts_with("<<") || is_one_of(first, &["BEGIN", "DECLARE"]) {
+        return true;
+    }
+    first.eq_ignore_ascii_case("CREATE")
+        && words
+            .find(|word| !is_one_of(word, &["OR", "REPLACE", "EDITIONABLE", "NONEDITIONABLE"]))
+            .is_some_and(|word| {
+                is_one_of(
+                    word,
+                    &["FUNCTION", "PACKAGE", "PROCEDURE", "TRIGGER", "TYPE"],
+                )
+            })
+}
+
+/// The first line, and the ones after it while a line ends with `-`.
+fn with_continued_lines(script: &str) -> &str {
+    let mut end = 0;
+    for line in script.split_inclusive('\n') {
+        end += line.len();
+        if !line.trim_end().ends_with('-') {
+            break;
+        }
+    }
+    script[..end].trim_end_matches(['\r', '\n'])
 }

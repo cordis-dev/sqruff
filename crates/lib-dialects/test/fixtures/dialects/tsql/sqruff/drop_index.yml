@@ -1,0 +1,53 @@
+file:
+- batch:
+  - statement:
+    - drop_index_statement:
+      - keyword: DROP
+      - keyword: INDEX
+      - keyword: IF
+      - keyword: EXISTS
+      - database_reference:
+        - quoted_identifier: '[i]'
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - quoted_identifier: '[dbo]'
+          - dot: .
+          - quoted_identifier: '[t]'
+  - statement_terminator: ;
+  - statement:
+    - drop_index_statement:
+      - keyword: DROP
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: i
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - relational_index_options:
+        - keyword: WITH
+        - bracketed:
+          - start_bracket: (
+          - keyword: ONLINE
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - keyword: OFF
+          - end_bracket: )
+      - comma: ','
+      - database_reference:
+        - naked_identifier: j
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: u
+  - statement_terminator: ;
+  - statement:
+    - drop_index_statement:
+      - keyword: DROP
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: t
+        - dot: .
+        - naked_identifier: i
+  - statement_terminator: ;

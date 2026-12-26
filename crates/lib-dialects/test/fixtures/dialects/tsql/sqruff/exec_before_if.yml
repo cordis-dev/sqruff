@@ -1,0 +1,33 @@
+file:
+- batch:
+  - statement:
+    - execute_script_statement:
+      - keyword: EXEC
+      - object_reference:
+        - naked_identifier: p
+      - expression:
+        - parameterized_expression:
+          - tsql_variable: '@a'
+      - comma: ','
+      - tsql_variable: '@b'
+      - keyword: OUT
+  - statement:
+    - if_then_statement:
+      - keyword: IF
+      - expression:
+        - bracketed:
+          - start_bracket: (
+          - expression:
+            - parameterized_expression:
+              - tsql_variable: '@a'
+            - comparison_operator:
+              - raw_comparison_operator: =
+            - integer_literal: '1'
+          - end_bracket: )
+      - statement:
+        - select_statement:
+          - select_clause:
+            - keyword: SELECT
+            - select_clause_element:
+              - integer_literal: '1'
+  - statement_terminator: ;

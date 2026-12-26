@@ -1,0 +1,33 @@
+file:
+- statement:
+  - create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+        - naked_identifier: a
+        - data_type:
+          - data_type_identifier: INT
+        - column_constraint_segment:
+          - keyword: REFERENCES
+          - table_reference:
+            - naked_identifier: u
+          - referenced_column_list:
+            - bracketed:
+              - start_bracket: (
+              - column_reference:
+                - naked_identifier: id
+              - end_bracket: )
+          - keyword: ON
+          - keyword: DELETE
+          - keyword: RESTRICT
+          - keyword: MATCH
+          - naked_identifier: SIMPLE
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+      - end_bracket: )
+- statement_terminator: ;

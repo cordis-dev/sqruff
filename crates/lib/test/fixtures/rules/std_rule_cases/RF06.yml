@@ -1023,3 +1023,17 @@ test_pass_sqlite_name_starting_with_digit:
   configs:
     core:
       dialect: sqlite
+
+test_fail_mysql_words_reserved_since_8:
+  # `rank` parses without quotes for older schemas, but MySQL 8 needs them.
+  fail_str: SELECT `rank`, `groups`, `a` FROM t;
+  fix_str: SELECT `rank`, `groups`, a FROM t;
+  configs:
+    core:
+      dialect: mysql
+
+test_pass_mysql_dollar_at_name_edge:
+  pass_str: SELECT `$a`, `a$`, `1$a` FROM t;
+  configs:
+    core:
+      dialect: mysql

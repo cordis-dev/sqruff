@@ -1,0 +1,76 @@
+file:
+- batch:
+  - statement:
+    - create_table_statement:
+      - create_table_statement:
+        - keyword: CREATE
+        - keyword: TABLE
+        - table_reference:
+          - object_reference:
+            - naked_identifier: t
+        - bracketed:
+          - start_bracket: (
+          - column_definition:
+            - naked_identifier: a
+            - data_type:
+              - keyword: INT
+            - column_constraint_segment:
+              - keyword: NOT
+              - keyword: 'NULL'
+          - comma: ','
+          - table_constraint:
+            - keyword: PRIMARY
+            - keyword: KEY
+            - keyword: NONCLUSTERED
+            - keyword: HASH
+            - bracketed_index_column_list_grammar:
+              - bracketed:
+                - start_bracket: (
+                - index_column_definition:
+                  - naked_identifier: a
+                - end_bracket: )
+            - relational_index_options:
+              - keyword: WITH
+              - bracketed:
+                - start_bracket: (
+                - keyword: BUCKET_COUNT
+                - comparison_operator:
+                  - raw_comparison_operator: =
+                - integer_literal: '1024'
+                - end_bracket: )
+          - comma: ','
+          - table_index_segment:
+            - keyword: INDEX
+            - object_reference:
+              - naked_identifier: i
+            - keyword: HASH
+            - bracketed_index_column_list_grammar:
+              - bracketed:
+                - start_bracket: (
+                - index_column_definition:
+                  - naked_identifier: a
+                - end_bracket: )
+            - relational_index_options:
+              - keyword: WITH
+              - bracketed:
+                - start_bracket: (
+                - keyword: BUCKET_COUNT
+                - comparison_operator:
+                  - raw_comparison_operator: =
+                - integer_literal: '8'
+                - end_bracket: )
+          - end_bracket: )
+        - keyword: WITH
+        - bracketed:
+          - start_bracket: (
+          - property_name_identifier: MEMORY_OPTIMIZED
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - keyword: ON
+          - comma: ','
+          - property_name_identifier: DURABILITY
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - literal: SCHEMA_ONLY
+          - end_bracket: )
+  - statement_terminator: ;

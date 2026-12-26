@@ -1,0 +1,86 @@
+file:
+- statement:
+  - alter_table_statement:
+    - keyword: ALTER
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - keyword: PARTITION
+    - keyword: BY
+    - keyword: HASH
+    - expression:
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+        - end_bracket: )
+    - keyword: PARTITIONS
+    - numeric_literal: '4'
+- statement_terminator: ;
+- statement:
+  - alter_table_statement:
+    - keyword: ALTER
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - keyword: PARTITION
+    - keyword: BY
+    - keyword: RANGE
+    - expression:
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - function:
+            - function_name:
+              - function_name_identifier: YEAR
+            - function_contents:
+              - bracketed:
+                - start_bracket: (
+                - expression:
+                  - column_reference:
+                    - naked_identifier: a
+                - end_bracket: )
+        - end_bracket: )
+    - bracketed:
+      - start_bracket: (
+      - keyword: PARTITION
+      - column_reference:
+        - naked_identifier: p0
+      - keyword: VALUES
+      - keyword: LESS
+      - keyword: THAN
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - numeric_literal: '2020'
+        - end_bracket: )
+      - comma: ','
+      - keyword: PARTITION
+      - column_reference:
+        - naked_identifier: p1
+      - keyword: VALUES
+      - keyword: LESS
+      - keyword: THAN
+      - keyword: MAXVALUE
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - alter_table_statement:
+    - keyword: ALTER
+    - keyword: IGNORE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - keyword: ADD
+    - table_constraint:
+      - keyword: UNIQUE
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: i
+      - bracketed:
+        - start_bracket: (
+        - column_reference:
+          - naked_identifier: a
+        - end_bracket: )
+- statement_terminator: ;

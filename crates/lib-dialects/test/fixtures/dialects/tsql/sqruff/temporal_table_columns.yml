@@ -1,0 +1,116 @@
+file:
+- batch:
+  - statement:
+    - create_table_statement:
+      - create_table_statement:
+        - keyword: CREATE
+        - keyword: TABLE
+        - table_reference:
+          - object_reference:
+            - naked_identifier: t
+        - bracketed:
+          - start_bracket: (
+          - column_definition:
+            - naked_identifier: a
+            - data_type:
+              - keyword: INT
+            - column_constraint_segment:
+              - keyword: NOT
+              - keyword: 'NULL'
+            - column_constraint_segment:
+              - keyword: PRIMARY
+              - keyword: KEY
+          - comma: ','
+          - column_definition:
+            - naked_identifier: d
+            - data_type:
+              - keyword: INT
+            - column_constraint_segment:
+              - keyword: SPARSE
+            - column_constraint_segment:
+              - keyword: 'NULL'
+          - comma: ','
+          - column_definition:
+            - naked_identifier: e
+            - data_type:
+              - keyword: INT
+            - column_constraint_segment:
+              - keyword: MASKED
+              - keyword: WITH
+              - bracketed:
+                - start_bracket: (
+                - keyword: FUNCTION
+                - comparison_operator:
+                  - raw_comparison_operator: =
+                - quoted_literal: '''default()'''
+                - end_bracket: )
+            - column_constraint_segment:
+              - keyword: 'NULL'
+          - comma: ','
+          - column_definition:
+            - naked_identifier: b
+            - data_type:
+              - data_type_identifier: '[datetime2]'
+              - bracketed_arguments:
+                - bracketed:
+                  - start_bracket: (
+                  - integer_literal: '7'
+                  - end_bracket: )
+            - column_constraint_segment:
+              - keyword: GENERATED
+              - keyword: ALWAYS
+              - keyword: AS
+              - keyword: ROW
+              - keyword: START
+              - keyword: HIDDEN
+            - column_constraint_segment:
+              - keyword: NOT
+              - keyword: 'NULL'
+          - comma: ','
+          - column_definition:
+            - naked_identifier: c
+            - data_type:
+              - keyword: DATETIME2
+            - column_constraint_segment:
+              - keyword: GENERATED
+              - keyword: ALWAYS
+              - keyword: AS
+              - keyword: ROW
+              - keyword: END
+            - column_constraint_segment:
+              - keyword: NOT
+              - keyword: 'NULL'
+          - comma: ','
+          - period_segment:
+            - keyword: PERIOD
+            - keyword: FOR
+            - keyword: SYSTEM_TIME
+            - bracketed:
+              - start_bracket: (
+              - column_reference:
+                - naked_identifier: b
+              - comma: ','
+              - column_reference:
+                - naked_identifier: c
+              - end_bracket: )
+          - end_bracket: )
+        - keyword: WITH
+        - bracketed:
+          - start_bracket: (
+          - keyword: SYSTEM_VERSIONING
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - keyword: ON
+          - bracketed:
+            - start_bracket: (
+            - keyword: HISTORY_TABLE
+            - comparison_operator:
+              - raw_comparison_operator: =
+            - table_reference:
+              - object_reference:
+                - naked_identifier: dbo
+                - dot: .
+                - naked_identifier: t_history
+            - end_bracket: )
+          - end_bracket: )
+  - statement_terminator: ;

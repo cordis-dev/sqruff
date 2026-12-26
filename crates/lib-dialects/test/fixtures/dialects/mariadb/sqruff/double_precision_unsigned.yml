@@ -1,0 +1,34 @@
+file:
+- statement:
+  - create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+        - naked_identifier: a
+        - data_type:
+          - keyword: DOUBLE
+          - keyword: PRECISION
+          - keyword: UNSIGNED
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+      - comma: ','
+      - column_definition:
+        - naked_identifier: b
+        - data_type:
+          - keyword: DOUBLE
+          - keyword: PRECISION
+          - bracketed_arguments:
+            - bracketed:
+              - start_bracket: (
+              - numeric_literal: '10'
+              - comma: ','
+              - numeric_literal: '2'
+              - end_bracket: )
+          - keyword: ZEROFILL
+      - end_bracket: )
+- statement_terminator: ;

@@ -1,0 +1,89 @@
+file:
+- statement:
+  - create_rule_statement:
+    - keyword: CREATE
+    - keyword: RULE
+    - naked_identifier: skip
+    - keyword: AS
+    - keyword: ON
+    - keyword: INSERT
+    - keyword: TO
+    - table_reference:
+      - naked_identifier: t
+    - keyword: WHERE
+    - expression:
+      - column_reference:
+        - naked_identifier: new
+        - dot: .
+        - naked_identifier: a
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - numeric_literal: '1'
+    - keyword: DO
+    - keyword: INSTEAD
+    - keyword: NOTHING
+- statement_terminator: ;
+- statement:
+  - create_rule_statement:
+    - keyword: CREATE
+    - keyword: OR
+    - keyword: REPLACE
+    - keyword: RULE
+    - naked_identifier: r
+    - keyword: AS
+    - keyword: ON
+    - keyword: UPDATE
+    - keyword: TO
+    - table_reference:
+      - naked_identifier: v
+    - keyword: DO
+    - keyword: INSTEAD
+    - bracketed:
+      - start_bracket: (
+      - update_statement:
+        - keyword: UPDATE
+        - table_reference:
+          - naked_identifier: t
+        - set_clause_list:
+          - keyword: SET
+          - set_clause:
+            - column_reference:
+              - naked_identifier: a
+            - comparison_operator:
+              - raw_comparison_operator: =
+            - column_reference:
+              - naked_identifier: new
+              - dot: .
+              - naked_identifier: a
+      - statement_terminator: ;
+      - delete_statement:
+        - keyword: DELETE
+        - keyword: FROM
+        - table_reference:
+          - naked_identifier: u
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - alter_rule_statement:
+    - keyword: ALTER
+    - keyword: RULE
+    - naked_identifier: r
+    - keyword: ON
+    - table_reference:
+      - naked_identifier: t
+    - keyword: RENAME
+    - keyword: TO
+    - naked_identifier: s
+- statement_terminator: ;
+- statement:
+  - drop_rule_statement:
+    - keyword: DROP
+    - keyword: RULE
+    - keyword: IF
+    - keyword: EXISTS
+    - naked_identifier: s
+    - keyword: ON
+    - table_reference:
+      - naked_identifier: t
+    - keyword: CASCADE
+- statement_terminator: ;

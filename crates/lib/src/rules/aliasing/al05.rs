@@ -175,8 +175,16 @@ FROM foo
                 .or_default() += 1;
         }
 
+        let graph_match_names = self.graph_match_names(&context.segment, context.dialect.name);
+
         for alias in &payload.aliases {
             if Self::is_alias_required(&alias.from_expression_element, context.dialect.name) {
+                continue;
+            }
+
+            if !graph_match_names.is_empty()
+                && graph_match_names.contains(&self.alias_name(alias, context.dialect.name))
+            {
                 continue;
             }
 
@@ -320,6 +328,33 @@ impl RuleAL05 {
         }
     }
 
+    /// The tables named in a T-SQL graph search, such as `MATCH(a-(f)->b)`.
+    fn graph_match_names(&self, select: &ErasedSegment, dialect: DialectKind) -> Vec<SmolStr> {
+        select
+            .recursive_crawl(
+                const { &SyntaxSet::single(SyntaxKind::GraphMatchPattern) },
+                false,
+                &SyntaxSet::EMPTY,
+                true,
+            )
+            .iter()
+            .flat_map(|pattern| {
+                pattern.recursive_crawl(
+                    const {
+                        &SyntaxSet::new(&[
+                            SyntaxKind::NakedIdentifier,
+                            SyntaxKind::QuotedIdentifier,
+                        ])
+                    },
+                    false,
+                    &SyntaxSet::EMPTY,
+                    true,
+                )
+            })
+            .map(|name| self.normalize_identifier(&name, dialect))
+            .collect()
+    }
+
     fn is_alias_required(
         from_expression_element: &ErasedSegment,
         dialect_name: DialectKind,
@@ -392,6 +427,7 @@ impl RuleAL05 {
                                 SyntaxSet::new(&[
                                     SyntaxKind::SelectStatement,
                                     SyntaxKind::SetExpression,
+                                    SyntaxKind::TableStatement,
                                     SyntaxKind::WithCompoundStatement,
                                 ])
                             }
@@ -442,6 +478,17 @@ impl RuleAL05 {
             return false;
         }
 
+        // The column alias list names the columns of `*`. SQLFluff drops it from `VALUES`.
+        let is_values = !alias
+            .from_expression_element
+            .recursive_crawl(
+                const { &SyntaxSet::single(SyntaxKind::ValuesClause) },
+                false,
+                const { &SyntaxSet::single(SyntaxKind::SelectStatement) },
+                true,
+            )
+            .is_empty();
+
         // Check if any *unqualified* reference (or one qualified with this
         // alias) has an Object-level part matching a column alias name.
         // Qualified references like `o.value` belong to table `o`, not to our
@@ -457,6 +504,9 @@ impl RuleAL05 {
                 }
             }
             // Unqualified reference (no table part) or qualified with our alias.
+            if !is_values && reference.0.is_type(SyntaxKind::WildcardIdentifier) {
+                return true;
+            }
             for obj_ref in
                 reference.extract_possible_references(ObjectReferenceLevel::Object, dialect_name)
             {

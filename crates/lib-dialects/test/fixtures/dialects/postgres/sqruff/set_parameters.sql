@@ -1,0 +1,11 @@
+SET LOCAL app.tenant.id = '1';
+SET SESSION app.role = 'reader';
+SET search_path = public, private;
+SET ROLE 'postgres';
+RESET TIME ZONE;
+RESET app.role;
+ALTER SYSTEM SET app.limit = 1;
+ALTER SYSTEM RESET app.limit;
+ALTER FUNCTION f(uuid) SET search_path TO public, private;
+ALTER FUNCTION f(uuid) SET app.role = 'reader';
+ALTER PROCEDURE p() RESET app.role;

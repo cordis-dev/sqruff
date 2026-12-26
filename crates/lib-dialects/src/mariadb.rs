@@ -32,6 +32,38 @@ pub fn dialect(config: Option<&Value>) -> Dialect {
     raw_dialect().config(|dialect| dialect.expand())
 }
 
+/// `VIA plugin [{USING | AS} {'hash' | PASSWORD('password')}] [OR plugin ...]`
+/// https://mariadb.com/kb/en/create-user/#identified-viawith-authentication_plugin
+fn identified_via() -> Matchable {
+    Sequence::new(vec![
+        Ref::keyword("VIA").to_matchable(),
+        Delimited::new(vec![
+            Sequence::new(vec![
+                mysql::authentication_plugin(),
+                Sequence::new(vec![
+                    mysql::any_keyword("USING AS").to_matchable(),
+                    one_of(vec![
+                        Ref::new("QuotedLiteralSegment").to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("PASSWORD").to_matchable(),
+                            Bracketed::new(vec![Ref::new("QuotedLiteralSegment").to_matchable()])
+                                .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .config(|this| this.optional())
+                .to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .config(|this| this.delimiter(Ref::keyword("OR")))
+        .to_matchable(),
+    ])
+    .to_matchable()
+}
+
 fn mariadb_table_options_grammar() -> Matchable {
     optionally_delimited_table_options(vec![
         Sequence::new(vec![
@@ -265,6 +297,7 @@ fn alter_table_constraint_grammar() -> Matchable {
                 Sequence::new(vec![
                     Ref::new("PrimaryKeyGrammar").to_matchable(),
                     Ref::new("IfNotExistsGrammar").optional().to_matchable(),
+                    Ref::new("IndexReferenceSegment").optional().to_matchable(),
                     Ref::new("IndexTypeGrammar").optional().to_matchable(),
                     Ref::new("BracketedKeyPartListGrammar").to_matchable(),
                     Ref::new("IndexOptionsSegment").optional().to_matchable(),
@@ -668,6 +701,28 @@ pub fn raw_dialect() -> Dialect {
 
     mariadb.replace_grammar("TableOptionsSegment", mariadb_table_options_grammar());
 
+    // MariaDB names the user after `FOR`, and without it means the current user.
+    mariadb.replace_grammar(
+        "SetDefaultRoleStatementSegment",
+        Sequence::new(vec![
+            Ref::keyword("SET").to_matchable(),
+            Ref::keyword("DEFAULT").to_matchable(),
+            Ref::keyword("ROLE").to_matchable(),
+            one_of(vec![
+                Ref::keyword("NONE").to_matchable(),
+                Ref::new("RoleReferenceSegment").to_matchable(),
+            ])
+            .to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("FOR").to_matchable(),
+                Ref::new("RoleReferenceSegment").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
     // MariaDB adds an `IF EXISTS` clause between `INDEX` and the index name on
     // the standalone `DROP INDEX` statement. MySQL does not support it, so the
     // change is confined to the MariaDB dialect.
@@ -934,6 +989,23 @@ pub fn raw_dialect() -> Dialect {
         ])
         .to_matchable(),
     );
+
+    // `BEGIN NOT ATOMIC` starts a block outside a stored program.
+    // https://mariadb.com/kb/en/begin-end/
+    mariadb.replace_grammar(
+        "BeginModifierGrammar",
+        one_of(vec![
+            Ref::keyword("WORK").to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("NOT").to_matchable(),
+                Ref::keyword("ATOMIC").to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
+    mariadb.replace_grammar("AuthenticationViaGrammar", identified_via());
 
     // `CREATE [OR REPLACE] USER`.
     // https://mariadb.com/kb/en/create-user/

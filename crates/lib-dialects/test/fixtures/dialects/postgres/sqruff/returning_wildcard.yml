@@ -1,0 +1,73 @@
+file:
+- statement:
+  - insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+      - quoted_identifier: '"a"'
+      - dot: .
+      - quoted_identifier: '"b"'
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+        - quoted_identifier: '"c"'
+      - end_bracket: )
+    - values_clause:
+      - keyword: VALUES
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - numeric_literal: '1'
+        - end_bracket: )
+    - keyword: RETURNING
+    - wildcard_expression:
+      - wildcard_identifier:
+        - quoted_identifier: '"a"'
+        - dot: .
+        - quoted_identifier: '"b"'
+        - dot: .
+        - star: '*'
+- statement_terminator: ;
+- statement:
+  - update_statement:
+    - keyword: UPDATE
+    - table_reference:
+      - naked_identifier: t
+    - set_clause_list:
+      - keyword: SET
+      - set_clause:
+        - column_reference:
+          - naked_identifier: a
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - numeric_literal: '1'
+    - keyword: RETURNING
+    - wildcard_expression:
+      - wildcard_identifier:
+        - naked_identifier: t
+        - dot: .
+        - star: '*'
+    - comma: ','
+    - expression:
+      - column_reference:
+        - naked_identifier: t
+        - dot: .
+        - naked_identifier: a
+    - alias_expression:
+      - alias_operator:
+        - keyword: AS
+      - naked_identifier: b
+- statement_terminator: ;
+- statement:
+  - delete_statement:
+    - keyword: DELETE
+    - keyword: FROM
+    - table_reference:
+      - naked_identifier: t
+    - keyword: RETURNING
+    - wildcard_expression:
+      - wildcard_identifier:
+        - naked_identifier: t
+        - dot: .
+        - star: '*'
+- statement_terminator: ;

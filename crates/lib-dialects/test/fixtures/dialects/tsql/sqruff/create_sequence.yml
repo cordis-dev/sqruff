@@ -1,0 +1,72 @@
+file:
+- batch:
+  - statement:
+    - create_sequence_statement:
+      - keyword: CREATE
+      - keyword: SEQUENCE
+      - column_reference:
+        - naked_identifier: dbo
+        - dot: .
+        - naked_identifier: s
+      - keyword: AS
+      - data_type:
+        - keyword: INT
+      - create_sequence_options_segment:
+        - keyword: START
+        - keyword: WITH
+        - numeric_literal: '1'
+      - create_sequence_options_segment:
+        - keyword: NO
+        - keyword: CACHE
+  - statement_terminator: ;
+  - statement:
+    - create_sequence_statement:
+      - keyword: CREATE
+      - keyword: SEQUENCE
+      - column_reference:
+        - quoted_identifier: '[dbo]'
+        - dot: .
+        - quoted_identifier: '[s]'
+      - keyword: AS
+      - data_type:
+        - data_type_identifier: '[bigint]'
+      - create_sequence_options_segment:
+        - keyword: START
+        - keyword: WITH
+        - numeric_literal:
+          - sign_indicator: '-'
+          - numeric_literal: '9223372036854775808'
+      - create_sequence_options_segment:
+        - keyword: INCREMENT
+        - keyword: BY
+        - numeric_literal: '1'
+      - create_sequence_options_segment:
+        - keyword: MINVALUE
+        - numeric_literal:
+          - sign_indicator: '-'
+          - numeric_literal: '9223372036854775808'
+      - create_sequence_options_segment:
+        - keyword: NO
+        - keyword: MAXVALUE
+      - create_sequence_options_segment:
+        - keyword: NO
+        - keyword: CYCLE
+      - create_sequence_options_segment:
+        - keyword: CACHE
+  - go_statement:
+    - keyword: GO
+- batch:
+  - statement:
+    - alter_sequence_statement:
+      - keyword: ALTER
+      - keyword: SEQUENCE
+      - column_reference:
+        - naked_identifier: dbo
+        - dot: .
+        - naked_identifier: s
+      - alter_sequence_options_segment:
+        - keyword: MINVALUE
+        - numeric_literal:
+          - sign_indicator: '-'
+          - numeric_literal: '10'
+  - statement_terminator: ;

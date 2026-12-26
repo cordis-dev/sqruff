@@ -1,0 +1,2 @@
+SET VARIABLE x = (SELECT max(a) FROM t);
+SET VARIABLE y = 1;

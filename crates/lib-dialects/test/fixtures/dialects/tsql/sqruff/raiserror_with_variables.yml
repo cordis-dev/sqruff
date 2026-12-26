@@ -1,0 +1,28 @@
+file:
+- batch:
+  - statement:
+    - raiserror_statement:
+      - keyword: RAISERROR
+      - bracketed:
+        - start_bracket: (
+        - tsql_variable: '@message'
+        - comma: ','
+        - tsql_variable: '@severity'
+        - comma: ','
+        - tsql_variable: '@state'
+        - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - raiserror_statement:
+      - keyword: RAISERROR
+      - bracketed:
+        - start_bracket: (
+        - quoted_literal: '''x'''
+        - comma: ','
+        - numeric_literal: '16'
+        - comma: ','
+        - numeric_literal:
+          - sign_indicator: '-'
+          - numeric_literal: '1'
+        - end_bracket: )
+  - statement_terminator: ;

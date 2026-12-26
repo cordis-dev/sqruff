@@ -126,3 +126,14 @@ test_fail_empty_batch_with_multiline_comments:
   configs:
     core:
       dialect: oracle
+
+test_pass_slash_after_java_source:
+  # The `/` ends the Java source, so it isn't an empty batch.
+  pass_str: |
+    CREATE JAVA SOURCE NAMED "H" AS
+    public class H {}
+    /
+    SELECT 1 FROM DUAL;
+  configs:
+    core:
+      dialect: oracle

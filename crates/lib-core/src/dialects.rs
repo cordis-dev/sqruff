@@ -27,6 +27,10 @@ pub struct Dialect {
     sets: HashMap<&'static str, HashSet<&'static str>>,
     pub bracket_collections: HashMap<&'static str, HashSet<BracketPair>>,
     pub has_delimiter_command: bool,
+    /// Finds a client command between statements, such as `.mode csv`, which is not SQL.
+    pub client_command: Option<fn(&str) -> Option<&str>>,
+    /// Whether a statement goes on after each `;` until a line with only `/`.
+    pub is_slash_terminated: Option<fn(&str) -> bool>,
     lexer: Option<Lexer>,
 }
 
@@ -297,6 +301,19 @@ impl Dialect {
 
     pub fn add_keyword_to_set(&mut self, set_label: &'static str, value: &'static str) {
         self.sets_mut(set_label).insert(value);
+    }
+
+    /// Let grammars match these words as keywords, without adding them to a keyword set. RF04
+    /// reports names that are in those sets.
+    pub fn add_parser_keywords(&mut self, keywords: impl IntoIterator<Item = &'static str>) {
+        self.add(keywords.into_iter().map(|keyword| {
+            (
+                keyword.into(),
+                StringParser::new(keyword, SyntaxKind::Keyword)
+                    .to_matchable()
+                    .into(),
+            )
+        }));
     }
 
     pub fn bracket_sets(&self, label: &str) -> HashSet<BracketPair> {

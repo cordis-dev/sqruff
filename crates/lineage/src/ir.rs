@@ -389,6 +389,10 @@ pub(crate) enum ExprKind {
     Unknown(ErasedSegment),
 }
 
+/// The statements that are lowered to `ExprKind::Select`.
+const SELECTS: SyntaxSet =
+    SyntaxSet::new(&[SyntaxKind::SelectStatement, SyntaxKind::TableStatement]);
+
 pub(crate) fn lower(segment: ErasedSegment) -> (Tables, Expr) {
     let mut tables = Tables::default();
 
@@ -593,6 +597,24 @@ pub(crate) fn lower_inner(
                 }
             })
         }
+        // `TABLE t` is short for `SELECT * FROM t`.
+        SyntaxKind::TableStatement => tables.with_alloc_dummy_expr(parent, |tables, select| {
+            let star = tables.alloc_expr(ExprKind::Star, select.into());
+            let table = segment
+                .child(const { &SyntaxSet::single(SyntaxKind::TableReference) })
+                .unwrap();
+            let from = tables.with_alloc_dummy_expr(parent, |tables, from| ExprKind::From {
+                this: lower_inner(tables, table, from.into()),
+                alias: None,
+            });
+
+            ExprKind::Select {
+                with: None,
+                projections: vec![star],
+                from: from.into(),
+                joins: Vec::new(),
+            }
+        }),
         SyntaxKind::Bracketed => tables.with_alloc_dummy_expr(parent, |tables, subquery| {
             let segment = segment
                 .segments()
@@ -663,9 +685,7 @@ pub(crate) fn lower_inner(
             tables.alloc_expr(ExprKind::Ident(segment.raw().to_string()), parent)
         }
         SyntaxKind::WithCompoundStatement => {
-            let select = segment
-                .child(const { &SyntaxSet::single(SyntaxKind::SelectStatement) })
-                .unwrap();
+            let select = segment.child(&SELECTS).unwrap();
             let select = lower_inner(tables, select, parent);
 
             let cte = segment
@@ -749,7 +769,7 @@ pub(crate) fn lower_inner(
                     _operator = Some(child.raw().to_string());
                 }
 
-                if child.is_type(SyntaxKind::SelectStatement) {
+                if SELECTS.contains(child.get_type()) {
                     selects.push(lower_inner(tables, child.clone(), parent));
                 }
 

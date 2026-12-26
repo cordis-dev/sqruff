@@ -338,6 +338,15 @@ impl RegexParser {
         self.casefold = Some(casefold);
         self
     }
+
+    /// The same pattern for another kind, without compiling it again.
+    pub fn with_kind(&self, kind: SyntaxKind) -> Self {
+        Self {
+            kind,
+            cache_key: next_matchable_cache_key(),
+            ..self.clone()
+        }
+    }
 }
 
 impl MatchableTrait for RegexParser {
@@ -347,10 +356,6 @@ impl MatchableTrait for RegexParser {
 
     fn elements(&self) -> &[Matchable] {
         &[]
-    }
-
-    fn is_optional(&self) -> bool {
-        unimplemented!()
     }
 
     fn simple(
@@ -438,10 +443,6 @@ impl MatchableTrait for MultiStringParser {
 
     fn elements(&self) -> &[Matchable] {
         &[]
-    }
-
-    fn is_optional(&self) -> bool {
-        todo!()
     }
 
     fn simple(

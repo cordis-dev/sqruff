@@ -205,15 +205,13 @@ pub fn handle_segment(
         return LintResult::new(None, Vec::new(), None, None);
     }
 
-    let mut refuted_cases = context.try_get::<RefutedCases>().unwrap_or_default().0;
+    // A name without letters, such as `_` or `2020_01`, says nothing about the case in use.
+    let Some(first_letter) = seg.raw().chars().find(|&ch| is_capitalizable(ch)) else {
+        return LintResult::new(None, Vec::new(), None, None);
+    };
+    let first_letter_is_lowercase = first_letter.to_uppercase().ne([first_letter]);
 
-    let mut first_letter_is_lowercase = false;
-    for ch in seg.raw().chars() {
-        if is_capitalizable(ch) {
-            first_letter_is_lowercase = Some(ch).into_iter().ne(ch.to_uppercase());
-            break;
-        }
-    }
+    let mut refuted_cases = context.try_get::<RefutedCases>().unwrap_or_default().0;
 
     // Camel, Pascal, and snake case are too ambiguous or destructive to infer.
     // They must be selected explicitly.

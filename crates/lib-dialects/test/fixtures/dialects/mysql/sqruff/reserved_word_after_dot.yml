@@ -1,0 +1,64 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: p
+          - dot: .
+          - naked_identifier: key
+      - comma: ','
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: p
+          - dot: .
+          - naked_identifier: primary
+      - comma: ','
+      - select_clause_element:
+        - column_reference:
+          - quoted_identifier: '`p`'
+          - dot: .
+          - naked_identifier: group
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: app
+              - dot: .
+              - naked_identifier: table
+          - alias_expression:
+            - alias_operator:
+              - keyword: AS
+            - naked_identifier: p
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: p
+          - dot: .
+          - naked_identifier: key
+        - keyword: IS
+        - null_literal: 'NULL'
+- statement_terminator: ;
+- statement:
+  - create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - keyword: IF
+    - keyword: NOT
+    - keyword: EXISTS
+    - table_reference:
+      - naked_identifier: app
+      - dot: .
+      - naked_identifier: grant
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+        - naked_identifier: id
+        - data_type:
+          - data_type_identifier: BIGINT
+      - end_bracket: )
+- statement_terminator: ;

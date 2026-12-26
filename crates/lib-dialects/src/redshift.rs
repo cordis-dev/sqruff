@@ -3003,10 +3003,17 @@ pub fn raw_dialect() -> Dialect {
             .match_grammar(&postgres_dialect)
             .unwrap()
             .copy(
+                Some(vec![Ref::new("AlterUserStatementSegment").to_matchable()]),
+                None,
+                Some(Ref::new("AlterRoleStatementSegment").to_matchable()),
+                None,
+                Vec::new(),
+                false,
+            )
+            .copy(
                 Some(vec![
                     Ref::new("CreateLibraryStatementSegment").to_matchable(),
                     Ref::new("CreateGroupStatementSegment").to_matchable(),
-                    Ref::new("AlterUserStatementSegment").to_matchable(),
                     Ref::new("AlterGroupStatementSegment").to_matchable(),
                     Ref::new("CreateExternalTableAsStatementSegment").to_matchable(),
                     Ref::new("CreateExternalTableStatementSegment").to_matchable(),

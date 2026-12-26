@@ -1,0 +1,67 @@
+file:
+- statement:
+  - create_virtual_table_statement:
+    - keyword: CREATE
+    - keyword: VIRTUAL
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: a
+    - keyword: USING
+    - naked_identifier: vss0
+    - bracketed:
+      - start_bracket: (
+      - virtual_table_arguments:
+        - word: embedding
+        - bracketed:
+          - start_bracket: (
+          - numeric_literal: '1536'
+          - end_bracket: )
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - create_virtual_table_statement:
+    - keyword: CREATE
+    - keyword: VIRTUAL
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: b
+    - keyword: USING
+    - naked_identifier: vec0
+    - bracketed:
+      - start_bracket: (
+      - virtual_table_arguments:
+        - word: id
+        - word: integer
+        - word: primary
+        - word: key
+        - comma: ','
+        - word: embedding
+        - word: float
+        - double_quote: '[384]'
+        - word: distance_metric
+        - raw_comparison_operator: =
+        - word: cosine
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - create_virtual_table_statement:
+    - keyword: CREATE
+    - keyword: VIRTUAL
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: c
+    - keyword: USING
+    - naked_identifier: fts5
+    - bracketed:
+      - start_bracket: (
+      - virtual_table_arguments:
+        - naked_identifier: title
+        - comma: ','
+        - naked_identifier: body
+        - comma: ','
+        - naked_identifier: content
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: '''posts'''
+      - end_bracket: )
+- statement_terminator: ;

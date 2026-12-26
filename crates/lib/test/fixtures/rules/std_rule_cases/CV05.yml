@@ -168,3 +168,9 @@ test_tsql_procedure_body_comparison:
   configs:
     core:
       dialect: tsql
+
+test_pass_mysql_load_data_set_null:
+  pass_str: LOAD DATA INFILE 'x' INTO TABLE t (a, @b) SET c = NULL, d = 1;
+  configs:
+    core:
+      dialect: mysql

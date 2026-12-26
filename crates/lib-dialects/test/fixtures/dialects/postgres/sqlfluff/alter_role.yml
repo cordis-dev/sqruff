@@ -314,7 +314,7 @@ file:
     - role_reference:
       - naked_identifier: fred
     - keyword: RESET
-    - parameter: ALL
+    - keyword: ALL
 - statement_terminator: ;
 - statement:
   - alter_role_statement:
@@ -336,7 +336,7 @@ file:
     - database_reference:
       - naked_identifier: devel
     - keyword: RESET
-    - parameter: ALL
+    - keyword: ALL
 - statement_terminator: ;
 - statement:
   - alter_role_statement:
@@ -441,7 +441,7 @@ file:
     - keyword: ROLE
     - keyword: ALL
     - keyword: RESET
-    - parameter: ALL
+    - keyword: ALL
 - statement_terminator: ;
 - statement:
   - alter_role_statement:
@@ -461,7 +461,7 @@ file:
     - database_reference:
       - naked_identifier: devel
     - keyword: RESET
-    - parameter: ALL
+    - keyword: ALL
 - statement_terminator: ;
 - statement:
   - alter_role_statement:

@@ -1398,3 +1398,25 @@ test_pass_sqlite_update_bracketed_alias:
   configs:
     core:
       dialect: sqlite
+
+test_pass_sqlite_in_table_name:
+  pass_str: SELECT t.a FROM t WHERE t.b IN main.chosen;
+  configs:
+    core:
+      dialect: sqlite
+
+test_pass_postgres_rule_old_and_new:
+  pass_str: |
+    CREATE RULE r AS ON UPDATE TO t DO ALSO
+    INSERT INTO log SELECT old.a, NEW.a FROM v;
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_greenplum_rule_old_and_new:
+  pass_str: |
+    CREATE RULE r AS ON UPDATE TO t DO ALSO
+    INSERT INTO u SELECT old.a, New.a FROM v;
+  configs:
+    core:
+      dialect: greenplum

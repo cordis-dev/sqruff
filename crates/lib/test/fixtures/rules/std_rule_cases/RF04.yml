@@ -213,3 +213,22 @@ test_fail_mysql_keyword_column_name_still_flagged:
     rules:
       references.keywords:
         unquoted_identifiers_policy: all
+
+test_pass_tsql_grammar_words_as_aliases:
+  # Words that only some statements use are not keywords.
+  pass_str: SELECT a AS sample, b AS mark, c AS views, d AS safe FROM tbl
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_postgres_grammar_words_as_aliases:
+  pass_str: SELECT a AS tag FROM tbl
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_oracle_grammar_words_as_aliases:
+  pass_str: SELECT a AS list, b AS hash, c AS reference FROM tbl
+  configs:
+    core:
+      dialect: oracle

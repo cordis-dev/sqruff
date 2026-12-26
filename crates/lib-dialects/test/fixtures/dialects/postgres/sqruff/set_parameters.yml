@@ -1,0 +1,132 @@
+file:
+- statement:
+  - set_statement:
+    - keyword: SET
+    - keyword: LOCAL
+    - parameter: app
+    - dot: .
+    - parameter: tenant
+    - dot: .
+    - parameter: id
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - quoted_literal: '''1'''
+- statement_terminator: ;
+- statement:
+  - set_statement:
+    - keyword: SET
+    - keyword: SESSION
+    - parameter: app
+    - dot: .
+    - parameter: role
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - quoted_literal: '''reader'''
+- statement_terminator: ;
+- statement:
+  - set_statement:
+    - keyword: SET
+    - parameter: search_path
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - naked_identifier: public
+    - comma: ','
+    - naked_identifier: private
+- statement_terminator: ;
+- statement:
+  - set_statement:
+    - keyword: SET
+    - keyword: ROLE
+    - quoted_literal: '''postgres'''
+- statement_terminator: ;
+- statement:
+  - reset_statement:
+    - keyword: RESET
+    - keyword: TIME
+    - keyword: ZONE
+- statement_terminator: ;
+- statement:
+  - reset_statement:
+    - keyword: RESET
+    - parameter: app
+    - dot: .
+    - parameter: role
+- statement_terminator: ;
+- statement:
+  - alter_system_statement:
+    - keyword: ALTER
+    - keyword: SYSTEM
+    - keyword: SET
+    - parameter: app
+    - dot: .
+    - parameter: limit
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - alter_system_statement:
+    - keyword: ALTER
+    - keyword: SYSTEM
+    - keyword: RESET
+    - parameter: app
+    - dot: .
+    - parameter: limit
+- statement_terminator: ;
+- statement:
+  - alter_function_statement:
+    - keyword: ALTER
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - data_type:
+          - keyword: uuid
+        - end_bracket: )
+    - alter_function_action_segment:
+      - keyword: SET
+      - parameter: search_path
+      - keyword: TO
+      - naked_identifier: public
+      - comma: ','
+      - naked_identifier: private
+- statement_terminator: ;
+- statement:
+  - alter_function_statement:
+    - keyword: ALTER
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - data_type:
+          - keyword: uuid
+        - end_bracket: )
+    - alter_function_action_segment:
+      - keyword: SET
+      - parameter: app
+      - dot: .
+      - parameter: role
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_literal: '''reader'''
+- statement_terminator: ;
+- statement:
+  - alter_procedure_statement:
+    - keyword: ALTER
+    - keyword: PROCEDURE
+    - function_name:
+      - function_name_identifier: p
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - end_bracket: )
+    - alter_procedure_action_segment:
+      - keyword: RESET
+      - parameter: app
+      - dot: .
+      - parameter: role
+- statement_terminator: ;

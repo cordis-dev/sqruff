@@ -1,0 +1,280 @@
+file:
+- statement:
+  - create_access_method_statement:
+    - keyword: CREATE
+    - keyword: ACCESS
+    - keyword: METHOD
+    - naked_identifier: m
+    - keyword: TYPE
+    - keyword: INDEX
+    - keyword: HANDLER
+    - object_reference:
+      - naked_identifier: m_handler
+- statement_terminator: ;
+- statement:
+  - create_operator_family_statement:
+    - keyword: CREATE
+    - keyword: OPERATOR
+    - keyword: FAMILY
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: fam
+    - keyword: USING
+    - naked_identifier: btree
+- statement_terminator: ;
+- statement:
+  - create_operator_class_statement:
+    - keyword: CREATE
+    - keyword: OPERATOR
+    - keyword: CLASS
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: ops
+    - keyword: DEFAULT
+    - keyword: FOR
+    - keyword: TYPE
+    - data_type:
+      - naked_identifier: s
+      - dot: .
+      - keyword: point
+    - keyword: USING
+    - naked_identifier: btree
+    - keyword: FAMILY
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: fam
+    - keyword: AS
+    - keyword: OPERATOR
+    - numeric_literal: '1'
+    - binary_operator:
+      - binary_operator: <
+    - comma: ','
+    - keyword: OPERATOR
+    - numeric_literal: '2'
+    - binary_operator:
+      - binary_operator: <
+      - binary_operator: =
+    - comma: ','
+    - keyword: OPERATOR
+    - numeric_literal: '3'
+    - binary_operator:
+      - binary_operator: =
+    - bracketed:
+      - start_bracket: (
+      - data_type:
+        - naked_identifier: s
+        - dot: .
+        - keyword: point
+      - comma: ','
+      - data_type:
+        - naked_identifier: s
+        - dot: .
+        - keyword: point
+      - end_bracket: )
+    - comma: ','
+    - keyword: OPERATOR
+    - numeric_literal: '15'
+    - binary_operator:
+      - binary_operator: <->
+    - bracketed:
+      - start_bracket: (
+      - data_type:
+        - naked_identifier: s
+        - dot: .
+        - keyword: point
+      - comma: ','
+      - data_type:
+        - naked_identifier: s
+        - dot: .
+        - keyword: point
+      - end_bracket: )
+    - keyword: FOR
+    - keyword: ORDER
+    - keyword: BY
+    - object_reference:
+      - naked_identifier: float_ops
+    - comma: ','
+    - keyword: FUNCTION
+    - numeric_literal: '1'
+    - function_name:
+      - naked_identifier: s
+      - dot: .
+      - function_name_identifier: compare
+    - bracketed:
+      - start_bracket: (
+      - data_type:
+        - naked_identifier: s
+        - dot: .
+        - keyword: point
+      - comma: ','
+      - data_type:
+        - naked_identifier: s
+        - dot: .
+        - keyword: point
+      - end_bracket: )
+    - comma: ','
+    - keyword: STORAGE
+    - data_type:
+      - naked_identifier: s
+      - dot: .
+      - keyword: box
+- statement_terminator: ;
+- statement:
+  - alter_operator_family_statement:
+    - keyword: ALTER
+    - keyword: OPERATOR
+    - keyword: FAMILY
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: fam
+    - keyword: USING
+    - naked_identifier: btree
+    - keyword: ADD
+    - keyword: OPERATOR
+    - numeric_literal: '1'
+    - binary_operator:
+      - binary_operator: <
+    - bracketed:
+      - start_bracket: (
+      - data_type:
+        - keyword: int4
+      - comma: ','
+      - data_type:
+        - keyword: int8
+      - end_bracket: )
+    - comma: ','
+    - keyword: FUNCTION
+    - numeric_literal: '1'
+    - function_name:
+      - function_name_identifier: cmp
+    - bracketed:
+      - start_bracket: (
+      - data_type:
+        - keyword: int4
+      - comma: ','
+      - data_type:
+        - keyword: int8
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - create_operator_statement:
+    - keyword: CREATE
+    - keyword: OPERATOR
+    - commutator: <->
+    - bracketed:
+      - start_bracket: (
+      - keyword: LEFTARG
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - object_reference:
+        - naked_identifier: s
+        - dot: .
+        - naked_identifier: point
+      - comma: ','
+      - keyword: RIGHTARG
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - object_reference:
+        - naked_identifier: s
+        - dot: .
+        - naked_identifier: point
+      - comma: ','
+      - keyword: PROCEDURE
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - function_name:
+        - naked_identifier: s
+        - dot: .
+        - function_name_identifier: distance
+      - comma: ','
+      - keyword: COMMUTATOR
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_literal: '''<->'''
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - alter_operator_family_statement:
+    - keyword: ALTER
+    - keyword: OPERATOR
+    - keyword: FAMILY
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: fam
+    - keyword: USING
+    - naked_identifier: btree
+    - keyword: DROP
+    - keyword: OPERATOR
+    - numeric_literal: '1'
+    - bracketed:
+      - start_bracket: (
+      - data_type:
+        - keyword: int4
+      - comma: ','
+      - data_type:
+        - keyword: int8
+      - end_bracket: )
+    - comma: ','
+    - keyword: FUNCTION
+    - numeric_literal: '1'
+    - bracketed:
+      - start_bracket: (
+      - data_type:
+        - keyword: int4
+      - comma: ','
+      - data_type:
+        - keyword: int8
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - alter_operator_family_statement:
+    - keyword: ALTER
+    - keyword: OPERATOR
+    - keyword: FAMILY
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: fam
+    - keyword: USING
+    - naked_identifier: btree
+    - keyword: RENAME
+    - keyword: TO
+    - naked_identifier: other
+- statement_terminator: ;
+- statement:
+  - alter_operator_family_statement:
+    - keyword: ALTER
+    - keyword: OPERATOR
+    - keyword: FAMILY
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: fam
+    - keyword: USING
+    - naked_identifier: btree
+    - keyword: OWNER
+    - keyword: TO
+    - parameter: CURRENT_USER
+- statement_terminator: ;
+- statement:
+  - alter_operator_family_statement:
+    - keyword: ALTER
+    - keyword: OPERATOR
+    - keyword: FAMILY
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: fam
+    - keyword: USING
+    - naked_identifier: btree
+    - keyword: SET
+    - keyword: SCHEMA
+    - table_reference:
+      - object_reference:
+        - naked_identifier: public
+- statement_terminator: ;

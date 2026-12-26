@@ -48,6 +48,16 @@ impl RuleRF01 {
     }
 
     fn get_implicit_targets(context: &RuleContext) -> Vec<Vec<SmolStr>> {
+        if context
+            .parent_stack
+            .iter()
+            .any(|segment| segment.is_type(SyntaxKind::CreateRuleStatement))
+        {
+            return ["old", "new", "Old", "New", "OLD", "NEW"]
+                .map(|row| vec![row.into()])
+                .to_vec();
+        }
+
         if context.dialect.name == DialectKind::Postgres {
             for segment in context.parent_stack.iter().rev() {
                 if segment.is_type(SyntaxKind::CreatePolicyStatement)

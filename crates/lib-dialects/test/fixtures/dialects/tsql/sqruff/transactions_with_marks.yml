@@ -1,0 +1,29 @@
+file:
+- batch:
+  - statement:
+    - transaction_statement:
+      - transaction_statement:
+        - keyword: BEGIN
+        - keyword: DISTRIBUTED
+        - keyword: TRAN
+  - statement_terminator: ;
+  - statement:
+    - transaction_statement:
+      - transaction_statement:
+        - keyword: COMMIT
+  - statement_terminator: ;
+  - statement:
+    - transaction_statement:
+      - transaction_statement:
+        - keyword: BEGIN
+        - keyword: TRAN
+        - naked_identifier: t
+        - keyword: WITH
+        - keyword: MARK
+        - quoted_literal: '''x'''
+  - statement_terminator: ;
+  - statement:
+    - transaction_statement:
+      - transaction_statement:
+        - keyword: COMMIT
+  - statement_terminator: ;

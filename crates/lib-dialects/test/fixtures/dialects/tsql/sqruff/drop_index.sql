@@ -1,0 +1,3 @@
+DROP INDEX IF EXISTS [i] ON [dbo].[t];
+DROP INDEX i ON t WITH (ONLINE = OFF), j ON u;
+DROP INDEX t.i;

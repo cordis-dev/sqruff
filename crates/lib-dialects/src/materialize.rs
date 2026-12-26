@@ -16,6 +16,7 @@ use sqruff_lib_core::parser::node_matcher::NodeMatcher;
 use sqruff_lib_core::parser::parsers::MultiStringParser;
 use sqruff_lib_core::value::Value;
 
+use crate::ansi::optional_sequence;
 use crate::materialize_keywords::{RESERVED_KEYWORDS, UNRESERVED_KEYWORDS};
 
 sqruff_lib_core::dialect_config!(MaterializeDialectConfig {});
@@ -38,11 +39,6 @@ fn opt(value: &'static str) -> Matchable {
 }
 fn seq(items: Vec<Matchable>) -> Matchable {
     Sequence::new(items).to_matchable()
-}
-fn optional_seq(items: Vec<Matchable>) -> Matchable {
-    Sequence::new(items)
-        .config(|this| this.optional())
-        .to_matchable()
 }
 fn bracketed_anything() -> Matchable {
     Bracketed::new(vec![Anything::new().to_matchable()]).to_matchable()
@@ -247,7 +243,7 @@ pub fn raw_dialect() -> Dialect {
                     .to_matchable(),
                     kw("TO"),
                     kw("STDOUT"),
-                    optional_seq(vec![kw("WITH"), bracketed_anything()]),
+                    optional_sequence(vec![kw("WITH"), bracketed_anything()]),
                 ]),
             )
             .into(),
@@ -264,7 +260,7 @@ pub fn raw_dialect() -> Dialect {
                         .to_matchable(),
                     kw("FROM"),
                     kw("STDIN"),
-                    optional_seq(vec![
+                    optional_sequence(vec![
                         Ref::keyword("WITH").optional().to_matchable(),
                         bracketed_anything(),
                     ]),
@@ -281,11 +277,11 @@ pub fn raw_dialect() -> Dialect {
                     kw("CLUSTER"),
                     r("ObjectReferenceSegment"),
                     one_of(vec![
-                        optional_seq(vec![
+                        optional_sequence(vec![
                             kw("REPLICAS"),
                             Bracketed::new(vec![delimited_anything()]).to_matchable(),
                         ]),
-                        optional_seq(vec![Anything::new().to_matchable()]),
+                        optional_sequence(vec![Anything::new().to_matchable()]),
                     ])
                     .to_matchable(),
                 ]),
@@ -301,7 +297,7 @@ pub fn raw_dialect() -> Dialect {
                     kw("CLUSTER"),
                     kw("REPLICA"),
                     r("ObjectReferenceSegment"),
-                    optional_seq(vec![Anything::new().to_matchable()]),
+                    optional_sequence(vec![Anything::new().to_matchable()]),
                 ]),
             )
             .into(),
@@ -424,7 +420,7 @@ pub fn raw_dialect() -> Dialect {
                     kw("SHOW"),
                     kw("MATERIALIZED"),
                     kw("VIEWS"),
-                    optional_seq(vec![kw("FROM"), r("ObjectReferenceSegment")]),
+                    optional_sequence(vec![kw("FROM"), r("ObjectReferenceSegment")]),
                     opt("InCluster"),
                 ]),
             )
@@ -573,7 +569,7 @@ fn alter_default_privileges() -> Matchable {
             seq(vec![kw("ALL"), kw("ROLES")]),
         ])
         .to_matchable(),
-        optional_seq(vec![
+        optional_sequence(vec![
             kw("IN"),
             one_of(vec![kw("SCHEMA"), kw("DATABASE")]).to_matchable(),
             r("ObjectReferenceSegment"),
@@ -619,7 +615,7 @@ fn create_index() -> Matchable {
                 opt("InCluster"),
                 kw("ON"),
                 r("ObjectReferenceSegment"),
-                optional_seq(vec![kw("USING"), Anything::new().to_matchable()]),
+                optional_sequence(vec![kw("USING"), Anything::new().to_matchable()]),
                 Bracketed::new(vec![delimited_anything()]).to_matchable(),
             ]),
             seq(vec![
@@ -628,7 +624,7 @@ fn create_index() -> Matchable {
                 opt("InCluster"),
                 kw("ON"),
                 r("ObjectReferenceSegment"),
-                optional_seq(vec![kw("USING"), Anything::new().to_matchable()]),
+                optional_sequence(vec![kw("USING"), Anything::new().to_matchable()]),
             ]),
         ])
         .to_matchable(),
@@ -670,7 +666,7 @@ fn create_materialized_view() -> Matchable {
     ])
 }
 fn with_anything() -> Matchable {
-    optional_seq(vec![
+    optional_sequence(vec![
         kw("WITH"),
         Bracketed::new(vec![delimited_anything()]).to_matchable(),
     ])
@@ -686,15 +682,15 @@ fn create_sink() -> Matchable {
         r("ObjectReferenceSegment"),
         kw("INTO"),
         Anything::new().to_matchable(),
-        optional_seq(vec![
+        optional_sequence(vec![
             kw("KEY"),
             Bracketed::new(vec![
                 Delimited::new(vec![r("ColumnReferenceSegment")]).to_matchable(),
             ])
             .to_matchable(),
         ]),
-        optional_seq(vec![kw("FORMAT"), Anything::new().to_matchable()]),
-        optional_seq(vec![
+        optional_sequence(vec![kw("FORMAT"), Anything::new().to_matchable()]),
+        optional_sequence(vec![
             kw("ENVELOPE"),
             one_of(vec![kw("DEBEZIUM"), kw("UPSERT")]).to_matchable(),
         ]),
@@ -718,7 +714,7 @@ fn create_source_kafka() -> Matchable {
         kw("CONNECTION"),
         r("ObjectReferenceSegment"),
         Bracketed::new(vec![delimited_anything()]).to_matchable(),
-        optional_seq(vec![
+        optional_sequence(vec![
             kw("KEY"),
             kw("FORMAT"),
             Anything::new().to_matchable(),
@@ -726,9 +722,9 @@ fn create_source_kafka() -> Matchable {
             kw("FORMAT"),
             Anything::new().to_matchable(),
         ]),
-        optional_seq(vec![kw("FORMAT"), Anything::new().to_matchable()]),
-        optional_seq(vec![kw("INCLUDE"), delimited_anything()]),
-        optional_seq(vec![
+        optional_sequence(vec![kw("FORMAT"), Anything::new().to_matchable()]),
+        optional_sequence(vec![kw("INCLUDE"), delimited_anything()]),
+        optional_sequence(vec![
             kw("ENVELOPE"),
             one_of(vec![kw("NONE"), kw("DEBEZIUM"), kw("UPSERT")]).to_matchable(),
         ]),
@@ -767,7 +763,7 @@ fn create_source_load_generator() -> Matchable {
         Bracketed::new(vec![delimited_anything()])
             .config(|this| this.optional())
             .to_matchable(),
-        optional_seq(vec![kw("FOR"), kw("ALL"), kw("TABLES")]),
+        optional_sequence(vec![kw("FOR"), kw("ALL"), kw("TABLES")]),
         with_anything(),
     ])
 }
@@ -778,7 +774,7 @@ fn create_source_postgres() -> Matchable {
         opt("IfNotExistsGrammar"),
         r("ObjectReferenceSegment"),
         opt("InCluster"),
-        optional_seq(vec![
+        optional_sequence(vec![
             kw("FROM"),
             kw("POSTGRES"),
             kw("CONNECTION"),
@@ -806,7 +802,7 @@ fn create_source_webhook() -> Matchable {
             seq(vec![
                 kw("INCLUDE"),
                 kw("HEADER"),
-                optional_seq(vec![Anything::new().to_matchable()]),
+                optional_sequence(vec![Anything::new().to_matchable()]),
             ]),
             seq(vec![
                 kw("INCLUDE"),
@@ -816,7 +812,7 @@ fn create_source_webhook() -> Matchable {
         ])
         .config(|this| this.optional())
         .to_matchable(),
-        optional_seq(vec![
+        optional_sequence(vec![
             kw("CHECK"),
             Bracketed::new(vec![
                 kw("WITH"),
@@ -824,7 +820,7 @@ fn create_source_webhook() -> Matchable {
             ])
             .to_matchable(),
         ]),
-        optional_seq(vec![Anything::new().to_matchable()]),
+        optional_sequence(vec![Anything::new().to_matchable()]),
     ])
 }
 
@@ -1009,7 +1005,7 @@ fn show_statement() -> Matchable {
         ])
         .to_matchable(),
         opt("ObjectReferenceSegment"),
-        optional_seq(vec![kw("FROM"), r("ObjectReferenceSegment")]),
+        optional_sequence(vec![kw("FROM"), r("ObjectReferenceSegment")]),
         like_where(),
     ])
 }
@@ -1035,8 +1031,8 @@ fn show_indexes() -> Matchable {
     seq(vec![
         kw("SHOW"),
         kw("INDEXES"),
-        optional_seq(vec![kw("ON"), r("ObjectReferenceSegment")]),
-        optional_seq(vec![kw("FROM"), r("ObjectReferenceSegment")]),
+        optional_sequence(vec![kw("ON"), r("ObjectReferenceSegment")]),
+        optional_sequence(vec![kw("FROM"), r("ObjectReferenceSegment")]),
         opt("InCluster"),
         like_where(),
     ])
@@ -1044,7 +1040,7 @@ fn show_indexes() -> Matchable {
 fn explain_statement() -> Matchable {
     seq(vec![
         kw("EXPLAIN"),
-        optional_seq(vec![
+        optional_sequence(vec![
             one_of(vec![
                 kw("RAW"),
                 kw("DECORRELATED"),
@@ -1056,7 +1052,7 @@ fn explain_statement() -> Matchable {
             Ref::keyword("PLAN").optional().to_matchable(),
         ]),
         with_anything(),
-        optional_seq(vec![
+        optional_sequence(vec![
             kw("AS"),
             one_of(vec![kw("TEXT"), kw("JSON")]).to_matchable(),
         ]),
@@ -1091,7 +1087,7 @@ fn declare_statement() -> Matchable {
         kw("DECLARE"),
         r("ObjectReferenceSegment"),
         kw("CURSOR"),
-        optional_seq(vec![kw("WITHOUT"), kw("HOLD")]),
+        optional_sequence(vec![kw("WITHOUT"), kw("HOLD")]),
         kw("FOR"),
         one_of(vec![
             r("SelectableGrammar"),

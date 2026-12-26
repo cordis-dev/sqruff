@@ -1,0 +1,126 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: b
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - question_mark: '?'
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: c
+        - keyword: IN
+        - bracketed:
+          - start_bracket: (
+          - question_mark: '?'
+          - comma: ','
+          - question_mark: '?'
+          - end_bracket: )
+    - limit_clause:
+      - keyword: LIMIT
+      - expression:
+        - question_mark: '?'
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: b
+        - binary_operator: ??
+        - quoted_literal: '''x'''
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: c
+        - binary_operator: ??|
+        - typed_array_literal:
+          - array_type:
+            - keyword: ARRAY
+          - array_literal:
+            - start_square_bracket: '['
+            - quoted_literal: '''y'''
+            - end_square_bracket: ']'
+- statement_terminator: ;
+- statement:
+  - insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+      - naked_identifier: t
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+        - naked_identifier: a
+      - end_bracket: )
+    - values_clause:
+      - keyword: VALUES
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - question_mark: '?'
+        - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: b
+        - keyword: LIKE
+        - quoted_literal: '''%'''
+        - binary_operator:
+          - pipe: '|'
+          - pipe: '|'
+        - question_mark: '?'
+        - binary_operator:
+          - pipe: '|'
+          - pipe: '|'
+        - quoted_literal: '''%'''
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: c
+        - binary_operator: ?|
+        - column_reference:
+          - naked_identifier: d
+- statement_terminator: ;

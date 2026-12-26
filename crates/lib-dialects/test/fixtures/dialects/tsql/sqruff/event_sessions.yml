@@ -1,0 +1,100 @@
+file:
+- batch:
+  - statement:
+    - create_event_session_statement:
+      - keyword: CREATE
+      - keyword: EVENT
+      - keyword: SESSION
+      - object_reference:
+        - naked_identifier: s
+      - keyword: ON
+      - keyword: SERVER
+      - keyword: ADD
+      - keyword: EVENT
+      - object_reference:
+        - naked_identifier: sqlserver
+        - dot: .
+        - naked_identifier: error_reported
+      - keyword: ADD
+      - keyword: TARGET
+      - object_reference:
+        - naked_identifier: package0
+        - dot: .
+        - naked_identifier: ring_buffer
+      - keyword: WITH
+      - bracketed:
+        - start_bracket: (
+        - property_name_identifier: MAX_MEMORY
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - numeric_literal: '4096'
+        - keyword: KB
+        - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - alter_event_session_statement:
+      - keyword: ALTER
+      - keyword: EVENT
+      - keyword: SESSION
+      - object_reference:
+        - naked_identifier: s
+      - keyword: ON
+      - keyword: SERVER
+      - keyword: STATE
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - keyword: START
+  - statement_terminator: ;
+  - statement:
+    - drop_event_session_statement:
+      - keyword: DROP
+      - keyword: EVENT
+      - keyword: SESSION
+      - object_reference:
+        - naked_identifier: s
+      - keyword: ON
+      - keyword: SERVER
+  - statement_terminator: ;
+  - statement:
+    - create_event_session_statement:
+      - keyword: CREATE
+      - keyword: EVENT
+      - keyword: SESSION
+      - object_reference:
+        - naked_identifier: s
+      - keyword: ON
+      - keyword: SERVER
+      - keyword: ADD
+      - keyword: EVENT
+      - object_reference:
+        - naked_identifier: sqlserver
+        - dot: .
+        - naked_identifier: x
+      - bracketed:
+        - start_bracket: (
+        - keyword: SET
+        - property_name_identifier: a
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - numeric_literal: '1'
+        - keyword: ACTION
+        - bracketed:
+          - start_bracket: (
+          - object_reference:
+            - naked_identifier: sqlserver
+            - dot: .
+            - naked_identifier: y
+          - end_bracket: )
+        - keyword: WHERE
+        - expression:
+          - bracketed:
+            - start_bracket: (
+            - expression:
+              - column_reference:
+                - naked_identifier: b
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - integer_literal: '1'
+            - end_bracket: )
+        - end_bracket: )
+  - statement_terminator: ;

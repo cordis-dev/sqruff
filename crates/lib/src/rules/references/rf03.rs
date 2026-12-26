@@ -343,7 +343,7 @@ fn validate_one_reference(
     this_ref_type: &str,
     standalone_aliases: &[SmolStr],
     table_ref_str: &str,
-    _table_ref_str_source: Option<ErasedSegment>,
+    table_ref_str_source: Option<ErasedSegment>,
     col_alias_names: &[SmolStr],
     seen_ref_types: &HashSet<&str>,
     fixable: bool,
@@ -447,6 +447,18 @@ fn validate_one_reference(
 
     let ref_ = ref_.0.clone();
     let fixes = if fixable {
+        // The name may need its quotes, for example as a reserved word. An alias in single quotes
+        // is a string that can't qualify a column. BigQuery also quotes whole paths: `a.b.t`.
+        let (prefix, prefix_kind) = match &table_ref_str_source {
+            Some(source)
+                if source.is_type(SyntaxKind::QuotedIdentifier)
+                    && !source.raw().starts_with('\'')
+                    && source.raw_normalized() == table_ref_str =>
+            {
+                (source.raw().as_str(), SyntaxKind::QuotedIdentifier)
+            }
+            _ => (table_ref_str, SyntaxKind::NakedIdentifier),
+        };
         vec![LintFix::create_before(
             if !ref_.segments().is_empty() {
                 ref_.segments()[0].clone()
@@ -454,8 +466,7 @@ fn validate_one_reference(
                 ref_.clone()
             },
             vec![
-                SegmentBuilder::token(tables.next_id(), table_ref_str, SyntaxKind::NakedIdentifier)
-                    .finish(),
+                SegmentBuilder::token(tables.next_id(), prefix, prefix_kind).finish(),
                 SegmentBuilder::symbol(tables.next_id(), "."),
             ],
         )]

@@ -195,14 +195,17 @@ file:
       - column_reference:
         - variable: '@var1'
       - end_bracket: )
-    - keyword: SET
-    - column_reference:
-      - naked_identifier: column2
-    - comparison_operator:
-      - raw_comparison_operator: =
-    - variable: '@var1'
-    - binary_operator: /
-    - numeric_literal: '100'
+    - set_clause_list:
+      - keyword: SET
+      - set_clause:
+        - column_reference:
+          - naked_identifier: column2
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - expression:
+          - variable: '@var1'
+          - binary_operator: /
+          - numeric_literal: '100'
 - statement_terminator: ;
 - statement:
   - load_data_statement:
@@ -222,12 +225,14 @@ file:
       - column_reference:
         - naked_identifier: column2
       - end_bracket: )
-    - keyword: SET
-    - column_reference:
-      - naked_identifier: column3
-    - comparison_operator:
-      - raw_comparison_operator: =
-    - bare_function: CURRENT_TIMESTAMP
+    - set_clause_list:
+      - keyword: SET
+      - set_clause:
+        - column_reference:
+          - naked_identifier: column3
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - bare_function: CURRENT_TIMESTAMP
 - statement_terminator: ;
 - statement:
   - load_data_statement:

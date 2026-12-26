@@ -155,6 +155,19 @@ fn get_object_references_excluding(
     exclude_ids: Option<&HashSet<u32>>,
     recurse_into: bool,
 ) -> Vec<ObjectReferenceSegment> {
+    // A table named inside a clause, such as SQLite's `a IN chosen`, is not a column.
+    let no_recursive_types = if recurse_into {
+        const {
+            &SyntaxSet::new(&[
+                SyntaxKind::SelectStatement,
+                SyntaxKind::MergeStatement,
+                SyntaxKind::TableReference,
+            ])
+        }
+    } else {
+        const { &SyntaxSet::new(&[SyntaxKind::SelectStatement, SyntaxKind::MergeStatement]) }
+    };
+
     segment
         .recursive_crawl(
             const {
@@ -165,7 +178,7 @@ fn get_object_references_excluding(
                 ])
             },
             recurse_into,
-            const { &SyntaxSet::new(&[SyntaxKind::SelectStatement, SyntaxKind::MergeStatement]) },
+            no_recursive_types,
             true,
         )
         .into_iter()

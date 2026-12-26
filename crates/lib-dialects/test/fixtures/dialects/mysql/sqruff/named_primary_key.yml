@@ -1,0 +1,78 @@
+file:
+- statement:
+  - create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+        - naked_identifier: a
+        - data_type:
+          - data_type_identifier: INT
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+      - comma: ','
+      - table_constraint:
+        - keyword: PRIMARY
+        - keyword: KEY
+        - database_reference:
+          - quoted_identifier: '`pk`'
+        - bracketed:
+          - start_bracket: (
+          - column_reference:
+            - quoted_identifier: '`a`'
+          - end_bracket: )
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: u
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+        - naked_identifier: a
+        - data_type:
+          - data_type_identifier: INT
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+      - comma: ','
+      - table_constraint:
+        - keyword: PRIMARY
+        - keyword: KEY
+        - keyword: USING
+        - keyword: BTREE
+        - bracketed:
+          - start_bracket: (
+          - column_reference:
+            - naked_identifier: a
+          - end_bracket: )
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - alter_table_statement:
+    - keyword: ALTER
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - keyword: ADD
+    - table_constraint:
+      - keyword: PRIMARY
+      - keyword: KEY
+      - database_reference:
+        - naked_identifier: pk
+      - bracketed:
+        - start_bracket: (
+        - column_reference:
+          - naked_identifier: a
+        - comma: ','
+        - column_reference:
+          - naked_identifier: b
+        - end_bracket: )
+- statement_terminator: ;

@@ -1,0 +1,43 @@
+file:
+- batch:
+  - statement:
+    - create_assembly_statement:
+      - keyword: CREATE
+      - keyword: ASSEMBLY
+      - object_reference:
+        - naked_identifier: a
+      - keyword: FROM
+      - quoted_literal: '''C:\a.dll'''
+      - keyword: WITH
+      - keyword: PERMISSION_SET
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - keyword: UNSAFE
+  - statement_terminator: ;
+  - statement:
+    - create_assembly_statement:
+      - keyword: CREATE
+      - keyword: ASSEMBLY
+      - object_reference:
+        - quoted_identifier: '[b]'
+      - keyword: AUTHORIZATION
+      - role_reference:
+        - quoted_identifier: '[dbo]'
+      - keyword: FROM
+      - binary_literal: '0x4D5A90'
+  - statement_terminator: ;
+  - statement:
+    - drop_assembly_statement:
+      - keyword: DROP
+      - keyword: ASSEMBLY
+      - keyword: IF
+      - keyword: EXISTS
+      - object_reference:
+        - naked_identifier: a
+      - comma: ','
+      - object_reference:
+        - naked_identifier: b
+      - keyword: WITH
+      - keyword: NO
+      - keyword: DEPENDENTS
+  - statement_terminator: ;

@@ -877,3 +877,35 @@ test_fail_athena_struct_field_access_qualified_config:
       references.consistent:
         single_table_references: qualified
         force_enable: true
+
+test_pass_sqlite_in_table_name:
+  pass_str: SELECT t.a FROM t WHERE t.b IN chosen;
+  configs:
+    core:
+      dialect: sqlite
+
+test_fail_mysql_quoted_reserved_table_name:
+  # MySQL 8 reserves `rank`, so the added prefix needs the quotes too.
+  fail_str: SELECT `rank`.b, c FROM `rank`;
+  fix_str: SELECT `rank`.b, `rank`.c FROM `rank`;
+  configs:
+    core:
+      dialect: mysql
+
+test_fail_tsql_alias_in_single_quotes:
+  # T-SQL doesn't accept `'x'.c`.
+  fail_str: SELECT x.b, c FROM t AS 'x';
+  fix_str: SELECT x.b, x.c FROM t AS 'x';
+  configs:
+    core:
+      dialect: tsql
+
+test_fail_bigquery_quoted_table_path:
+  fail_str: SELECT t.b, c FROM `p.d.t`;
+  fix_str: SELECT t.b, t.c FROM `p.d.t`;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      references.consistent:
+        force_enable: true

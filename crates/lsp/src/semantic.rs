@@ -460,6 +460,8 @@ pub(crate) fn classify(kind: SyntaxKind) -> Option<Highlight> {
         | OperationClassReference
         | ConflictAction
         | ConflictTarget
+        | CaseStatement
+        | SavepointStatement
         | SetStatement
         | SetDefaultRoleStatement
         | CreatePolicyStatement
@@ -519,6 +521,7 @@ pub(crate) fn classify(kind: SyntaxKind) -> Option<Highlight> {
         | MatchRecognizeClause
         | ChangesClause
         | MatchConditionClause
+        | GraphMatchPattern
         | FromAtExpression
         | FromBeforeExpression
         | SnowflakeKeywordExpression
@@ -892,6 +895,31 @@ pub(crate) fn classify(kind: SyntaxKind) -> Option<Highlight> {
         | CreateMaterializedViewAsReplicaOfStatement
         | CreateOperatorStatement
         | CreateOptionSegment
+        | CreateAssemblyStatement
+        | CreateLanguageStatement
+        | AlterLanguageStatement
+        | CreateConversionStatement
+        | CreateEventTriggerStatement
+        | AlterEventTriggerStatement
+        | DropEventTriggerStatement
+        | CreateAccessMethodStatement
+        | CreateOperatorClassStatement
+        | CreateOperatorFamilyStatement
+        | AlterOperatorFamilyStatement
+        | CreateTransformStatement
+        | CheckpointStatement
+        | BackupStatement
+        | ToggleTriggerStatement
+        | AlterLoginStatement
+        | DropLoginStatement
+        | AlterServerRoleStatement
+        | DropServerRoleStatement
+        | CreateEventSessionStatement
+        | AlterEventSessionStatement
+        | DropEventSessionStatement
+        | CreateRuleStatement
+        | AlterRuleStatement
+        | DropRuleStatement
         | CreatePartitionFunctionStatement
         | CreatePartitionSchemeStatement
         | CreatePasswordPolicyStatement
@@ -908,6 +936,7 @@ pub(crate) fn classify(kind: SyntaxKind) -> Option<Highlight> {
         | CreateStatisticsStatement
         | CreateStreamlitStatement
         | CreateSubscription
+        | CreateStorageVaultStatement
         | CreateSynonymStatement
         | CreateTableAsSelectStatement
         | CreateTableCloneStatement
@@ -962,6 +991,7 @@ pub(crate) fn classify(kind: SyntaxKind) -> Option<Highlight> {
         | DropStatement
         | DropStatisticsStatement
         | DropSubscription
+        | DropAssemblyStatement
         | DropSynonymStatement
         | DropTableFunctionStatement
         | DropTextSearchConfigurationStatement
@@ -1188,6 +1218,7 @@ pub(crate) fn classify(kind: SyntaxKind) -> Option<Highlight> {
         | TableOptionStatement
         | TableOptions
         | TableSpecificationSegment
+        | TableStatement
         | TagStatement
         | TemporalQuery
         | TextimageOnOptionStatement
@@ -1426,6 +1457,7 @@ pub(crate) fn classify(kind: SyntaxKind) -> Option<Highlight> {
         | ValuesInsertClause
         | ValuesRangeClause
         | ViewReference
+        | VirtualTableArguments
         | WithInvalidForeignKeyClause
         | WithInvalidUniquePkClause
         | TupleElementAccess

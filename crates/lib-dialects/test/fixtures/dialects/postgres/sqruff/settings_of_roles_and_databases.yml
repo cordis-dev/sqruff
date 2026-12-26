@@ -1,0 +1,94 @@
+file:
+- statement:
+  - alter_role_statement:
+    - keyword: ALTER
+    - keyword: ROLE
+    - role_reference:
+      - naked_identifier: a
+    - keyword: IN
+    - keyword: DATABASE
+    - database_reference:
+      - naked_identifier: d
+    - keyword: SET
+    - parameter: app
+    - dot: .
+    - parameter: b
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - quoted_literal: '''x'''
+- statement_terminator: ;
+- statement:
+  - alter_role_statement:
+    - keyword: ALTER
+    - keyword: ROLE
+    - role_reference:
+      - naked_identifier: a
+    - keyword: RESET
+    - parameter: app
+    - dot: .
+    - parameter: b
+- statement_terminator: ;
+- statement:
+  - alter_database_statement:
+    - keyword: ALTER
+    - keyword: DATABASE
+    - database_reference:
+      - naked_identifier: d
+    - keyword: SET
+    - parameter: search_path
+    - keyword: TO
+    - naked_identifier: a
+    - comma: ','
+    - naked_identifier: b
+- statement_terminator: ;
+- statement:
+  - create_role_statement:
+    - keyword: CREATE
+    - keyword: USER
+    - role_reference:
+      - naked_identifier: a
+    - keyword: WITH
+    - keyword: ENCRYPTED
+    - keyword: PASSWORD
+    - quoted_literal: '''x'''
+    - keyword: NOCREATEDB
+    - keyword: NOCREATEUSER
+- statement_terminator: ;
+- statement:
+  - alter_index_statement:
+    - keyword: ALTER
+    - keyword: INDEX
+    - database_reference:
+      - naked_identifier: i
+    - keyword: SET
+    - bracketed:
+      - start_bracket: (
+      - parameter: fastupdate
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - naked_identifier: on
+      - comma: ','
+      - parameter: fillfactor
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - numeric_literal: '70'
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - alter_language_statement:
+    - keyword: ALTER
+    - keyword: LANGUAGE
+    - naked_identifier: plsample
+    - keyword: OWNER
+    - keyword: TO
+    - parameter: a
+- statement_terminator: ;
+- statement:
+  - alter_language_statement:
+    - keyword: ALTER
+    - keyword: LANGUAGE
+    - naked_identifier: plsample
+    - keyword: OWNER
+    - keyword: TO
+    - parameter: CURRENT_USER
+- statement_terminator: ;

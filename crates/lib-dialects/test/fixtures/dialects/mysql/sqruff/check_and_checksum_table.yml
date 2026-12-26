@@ -1,0 +1,26 @@
+file:
+- statement:
+  - check_table_statement:
+    - keyword: CHECK
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: a
+    - comma: ','
+    - table_reference:
+      - naked_identifier: b
+- statement_terminator: ;
+- statement:
+  - check_table_statement:
+    - keyword: CHECK
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: a
+    - keyword: QUICK
+- statement_terminator: ;
+- statement:
+  - checksum_table_statement:
+    - keyword: CHECKSUM
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: a
+- statement_terminator: ;

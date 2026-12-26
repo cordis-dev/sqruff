@@ -1,0 +1,28 @@
+file:
+- oracle_batch:
+  - statement:
+    - lock_table_statement:
+      - keyword: LOCK
+      - keyword: TABLE
+      - oracle_table_reference:
+        - naked_identifier: a
+      - comma: ','
+      - oracle_table_reference:
+        - naked_identifier: b
+      - keyword: IN
+      - keyword: EXCLUSIVE
+      - keyword: MODE
+  - statement_terminator: ;
+  - statement:
+    - lock_table_statement:
+      - keyword: LOCK
+      - keyword: TABLE
+      - oracle_table_reference:
+        - naked_identifier: a
+      - keyword: IN
+      - keyword: SHARE
+      - keyword: ROW
+      - keyword: EXCLUSIVE
+      - keyword: MODE
+      - keyword: NOWAIT
+  - statement_terminator: ;

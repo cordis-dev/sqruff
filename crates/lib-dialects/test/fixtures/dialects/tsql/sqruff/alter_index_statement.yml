@@ -1,0 +1,88 @@
+file:
+- batch:
+  - statement:
+    - alter_index_statement:
+      - keyword: ALTER
+      - keyword: INDEX
+      - keyword: ALL
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: a
+          - dot: .
+          - naked_identifier: b
+      - keyword: REBUILD
+  - statement_terminator: ;
+  - statement:
+    - alter_index_statement:
+      - keyword: ALTER
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: i
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: REORGANIZE
+  - statement_terminator: ;
+  - statement:
+    - alter_index_statement:
+      - keyword: ALTER
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: i
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: DISABLE
+  - statement_terminator: ;
+  - statement:
+    - alter_index_statement:
+      - keyword: ALTER
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: i
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: REBUILD
+      - keyword: PARTITION
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - keyword: ALL
+      - relational_index_options:
+        - keyword: WITH
+        - bracketed:
+          - start_bracket: (
+          - keyword: FILLFACTOR
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - integer_literal: '80'
+          - comma: ','
+          - keyword: ONLINE
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - keyword: ON
+          - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - alter_index_statement:
+      - keyword: ALTER
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: i
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: SET
+      - bracketed:
+        - start_bracket: (
+        - property_name_identifier: ALLOW_PAGE_LOCKS
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - keyword: ON
+        - end_bracket: )
+  - statement_terminator: ;

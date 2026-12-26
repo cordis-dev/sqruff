@@ -1,0 +1,229 @@
+file:
+- oracle_batch:
+  - statement:
+    - oracle_create_table_statement:
+      - keyword: CREATE
+      - keyword: TABLE
+      - oracle_table_reference:
+        - naked_identifier: a
+      - bracketed:
+        - start_bracket: (
+        - oracle_column_definition:
+          - naked_identifier: b
+          - data_type:
+            - data_type_identifier: DATE
+        - end_bracket: )
+      - keyword: PARTITION
+      - keyword: BY
+      - keyword: RANGE
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - column_reference:
+            - naked_identifier: b
+        - end_bracket: )
+      - keyword: INTERVAL
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - function:
+            - oracle_function_name:
+              - function_name_identifier: NUMTOYMINTERVAL
+            - function_contents:
+              - bracketed:
+                - start_bracket: (
+                - expression:
+                  - numeric_literal: '1'
+                - comma: ','
+                - expression:
+                  - quoted_literal: '''MONTH'''
+                - end_bracket: )
+        - end_bracket: )
+      - bracketed:
+        - start_bracket: (
+        - keyword: PARTITION
+        - naked_identifier: p0
+        - keyword: VALUES
+        - keyword: LESS
+        - keyword: THAN
+        - bracketed:
+          - start_bracket: (
+          - expression:
+            - function:
+              - oracle_function_name:
+                - function_name_identifier: TO_DATE
+              - function_contents:
+                - bracketed:
+                  - start_bracket: (
+                  - expression:
+                    - quoted_literal: '''2020'''
+                  - comma: ','
+                  - expression:
+                    - quoted_literal: '''YYYY'''
+                  - end_bracket: )
+          - end_bracket: )
+        - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - oracle_create_table_statement:
+      - keyword: CREATE
+      - keyword: TABLE
+      - oracle_table_reference:
+        - naked_identifier: a
+      - bracketed:
+        - start_bracket: (
+        - oracle_column_definition:
+          - naked_identifier: b
+          - data_type:
+            - data_type_identifier: INT
+        - end_bracket: )
+      - keyword: PARTITION
+      - keyword: BY
+      - keyword: HASH
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - column_reference:
+            - naked_identifier: b
+        - end_bracket: )
+      - keyword: PARTITIONS
+      - numeric_literal: '4'
+      - keyword: STORE
+      - keyword: IN
+      - bracketed:
+        - start_bracket: (
+        - object_reference:
+          - naked_identifier: ts1
+        - comma: ','
+        - object_reference:
+          - naked_identifier: ts2
+        - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - oracle_create_table_statement:
+      - keyword: CREATE
+      - keyword: TABLE
+      - oracle_table_reference:
+        - naked_identifier: a
+      - bracketed:
+        - start_bracket: (
+        - oracle_column_definition:
+          - naked_identifier: b
+          - data_type:
+            - data_type_identifier: VARCHAR2
+            - bracketed_arguments:
+              - bracketed:
+                - start_bracket: (
+                - numeric_literal: '1'
+                - end_bracket: )
+        - end_bracket: )
+      - oracle_physical_attributes:
+        - keyword: TABLESPACE
+        - object_reference:
+          - naked_identifier: ts
+      - keyword: PARTITION
+      - keyword: BY
+      - keyword: LIST
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - column_reference:
+            - naked_identifier: b
+        - end_bracket: )
+      - bracketed:
+        - start_bracket: (
+        - keyword: PARTITION
+        - naked_identifier: p1
+        - keyword: VALUES
+        - bracketed:
+          - start_bracket: (
+          - expression:
+            - quoted_literal: '''x'''
+          - comma: ','
+          - expression:
+            - quoted_literal: '''y'''
+          - end_bracket: )
+        - oracle_physical_attributes:
+          - keyword: TABLESPACE
+          - object_reference:
+            - naked_identifier: ts1
+        - comma: ','
+        - keyword: PARTITION
+        - naked_identifier: p2
+        - keyword: VALUES
+        - bracketed:
+          - start_bracket: (
+          - keyword: DEFAULT
+          - end_bracket: )
+        - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - oracle_create_table_statement:
+      - keyword: CREATE
+      - keyword: TABLE
+      - oracle_table_reference:
+        - naked_identifier: a
+      - bracketed:
+        - start_bracket: (
+        - oracle_column_definition:
+          - naked_identifier: b
+          - data_type:
+            - data_type_identifier: INT
+        - comma: ','
+        - oracle_column_definition:
+          - naked_identifier: c
+          - data_type:
+            - data_type_identifier: INT
+        - end_bracket: )
+      - keyword: PARTITION
+      - keyword: BY
+      - keyword: RANGE
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - column_reference:
+            - naked_identifier: b
+        - end_bracket: )
+      - keyword: SUBPARTITION
+      - keyword: BY
+      - keyword: HASH
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - column_reference:
+            - naked_identifier: c
+        - end_bracket: )
+      - keyword: SUBPARTITIONS
+      - numeric_literal: '2'
+      - bracketed:
+        - start_bracket: (
+        - keyword: PARTITION
+        - naked_identifier: p0
+        - keyword: VALUES
+        - keyword: LESS
+        - keyword: THAN
+        - bracketed:
+          - start_bracket: (
+          - expression:
+            - numeric_literal: '10'
+          - end_bracket: )
+        - comma: ','
+        - keyword: PARTITION
+        - naked_identifier: p1
+        - keyword: VALUES
+        - keyword: LESS
+        - keyword: THAN
+        - bracketed:
+          - start_bracket: (
+          - keyword: MAXVALUE
+          - end_bracket: )
+        - bracketed:
+          - start_bracket: (
+          - keyword: SUBPARTITION
+          - naked_identifier: s0
+          - comma: ','
+          - keyword: SUBPARTITION
+          - naked_identifier: s1
+          - end_bracket: )
+        - end_bracket: )
+  - statement_terminator: ;

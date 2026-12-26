@@ -1061,3 +1061,9 @@ test_pass_tsql_unaliased_table_in_ignore_words_regex:
       references.qualification:
         require_table_aliases: true
         ignore_words_regex: ^zz_
+
+test_pass_sqlite_in_table_name:
+  pass_str: SELECT t.a FROM t INNER JOIN u ON t.a = u.a WHERE t.b NOT IN chosen;
+  configs:
+    core:
+      dialect: sqlite

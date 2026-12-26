@@ -1,0 +1,31 @@
+file:
+- statement:
+  - prepare_statement:
+    - keyword: PREPARE
+    - object_reference:
+      - naked_identifier: p
+    - keyword: AS
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: a
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - function:
+                - function_name:
+                  - function_name_identifier: read_parquet
+                - function_contents:
+                  - bracketed:
+                    - start_bracket: (
+                    - expression:
+                      - question_mark: '?'
+                    - end_bracket: )
+      - limit_clause:
+        - keyword: LIMIT
+        - numeric_literal: '10'
+- statement_terminator: ;

@@ -1,0 +1,128 @@
+file:
+- delimiter_statement:
+  - keyword: DELIMITER
+  - delimiter_argument: //
+- statement:
+  - create_procedure_statement:
+    - keyword: CREATE
+    - keyword: PROCEDURE
+    - function_name:
+      - function_name_identifier: month_name
+    - procedure_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter_direction: IN
+        - parameter: month
+        - data_type:
+          - data_type_identifier: INT
+        - end_bracket: )
+    - function_definition:
+      - transaction_statement:
+        - keyword: BEGIN
+        - statement:
+          - declare_statement:
+            - keyword: DECLARE
+            - variable: result
+            - data_type:
+              - data_type_identifier: CHAR
+              - bracketed_arguments:
+                - bracketed:
+                  - start_bracket: (
+                  - numeric_literal: '50'
+                  - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - case_statement:
+    - keyword: CASE
+    - keyword: WHEN
+    - expression:
+      - column_reference:
+        - naked_identifier: month
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - numeric_literal: '1'
+    - keyword: THEN
+    - if_statement_list:
+      - statement:
+        - set_statement:
+          - keyword: SET
+          - variable: result
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - quoted_literal: '''January'''
+      - statement_terminator: ;
+    - keyword: WHEN
+    - expression:
+      - column_reference:
+        - naked_identifier: month
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - numeric_literal: '2'
+    - keyword: THEN
+    - if_statement_list:
+      - statement:
+        - set_statement:
+          - keyword: SET
+          - variable: result
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - quoted_literal: '''February'''
+      - statement_terminator: ;
+      - statement:
+        - select_statement:
+          - select_clause:
+            - keyword: SELECT
+            - select_clause_element:
+              - numeric_literal: '1'
+      - statement_terminator: ;
+    - keyword: ELSE
+    - if_statement_list:
+      - statement:
+        - set_statement:
+          - keyword: SET
+          - variable: result
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - quoted_literal: '''other'''
+      - statement_terminator: ;
+    - keyword: END
+    - keyword: CASE
+- statement_terminator: ;
+- statement:
+  - case_statement:
+    - keyword: CASE
+    - expression:
+      - column_reference:
+        - naked_identifier: month
+    - keyword: WHEN
+    - expression:
+      - numeric_literal: '1'
+    - keyword: THEN
+    - if_statement_list:
+      - statement:
+        - select_statement:
+          - select_clause:
+            - keyword: SELECT
+            - select_clause_element:
+              - expression:
+                - case_expression:
+                  - keyword: CASE
+                  - when_clause:
+                    - keyword: WHEN
+                    - expression:
+                      - numeric_literal: '1'
+                    - keyword: THEN
+                    - expression:
+                      - numeric_literal: '2'
+                  - keyword: END
+      - statement_terminator: ;
+    - keyword: END
+    - keyword: CASE
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: END
+- statement_terminator: //
+- delimiter_statement:
+  - keyword: DELIMITER
+  - delimiter_argument: ;

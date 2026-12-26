@@ -1,0 +1,45 @@
+file:
+- statement:
+  - transaction_statement:
+    - keyword: BEGIN
+    - keyword: IMMEDIATE
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: SAVEPOINT
+    - object_reference:
+      - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: ROLLBACK
+    - keyword: TO
+    - object_reference:
+      - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: RELEASE
+    - keyword: SAVEPOINT
+    - object_reference:
+      - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: COMMIT
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: BEGIN
+    - keyword: EXCLUSIVE
+    - keyword: TRANSACTION
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: ROLLBACK
+    - keyword: TRANSACTION
+    - keyword: TO
+    - keyword: SAVEPOINT
+    - object_reference:
+      - naked_identifier: a
+- statement_terminator: ;

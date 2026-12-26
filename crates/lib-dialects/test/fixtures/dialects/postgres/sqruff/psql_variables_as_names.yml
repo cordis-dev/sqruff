@@ -1,0 +1,130 @@
+file:
+- statement:
+  - create_database_statement:
+    - keyword: CREATE
+    - keyword: DATABASE
+    - database_reference:
+      - psql_variable:
+        - psql_variable_colon: ':'
+        - parameter: db
+    - keyword: OWNER
+    - object_reference:
+      - psql_variable:
+        - psql_variable_colon: ':'
+        - parameter: owner
+- statement_terminator: ;
+- statement:
+  - create_schema_statement:
+    - keyword: CREATE
+    - keyword: SCHEMA
+    - keyword: IF
+    - keyword: NOT
+    - keyword: EXISTS
+    - table_reference:
+      - object_reference:
+        - psql_variable:
+          - psql_variable_colon: ':'
+          - parameter: '"schema"'
+    - keyword: AUTHORIZATION
+    - role_reference:
+      - psql_variable:
+        - psql_variable_colon: ':'
+        - parameter: owner
+- statement_terminator: ;
+- statement:
+  - create_role_statement:
+    - keyword: CREATE
+    - keyword: ROLE
+    - role_reference:
+      - psql_variable:
+        - psql_variable_colon: ':'
+        - parameter: '"role"'
+    - keyword: PASSWORD
+    - psql_variable:
+      - psql_variable_colon: ':'
+      - quoted_literal: '''password'''
+- statement_terminator: ;
+- statement:
+  - alter_role_statement:
+    - keyword: ALTER
+    - keyword: ROLE
+    - role_reference:
+      - naked_identifier: app
+    - keyword: PASSWORD
+    - psql_variable:
+      - psql_variable_colon: ':'
+      - quoted_literal: '''password'''
+- statement_terminator: ;
+- statement:
+  - access_statement:
+    - grant_statement:
+      - keyword: GRANT
+      - access_permissions:
+        - access_permission:
+          - keyword: CONNECT
+      - keyword: ON
+      - access_object:
+        - keyword: DATABASE
+        - object_reference:
+          - psql_variable:
+            - psql_variable_colon: ':'
+            - parameter: db
+      - keyword: TO
+      - access_target:
+        - role_reference:
+          - psql_variable:
+            - psql_variable_colon: ':'
+            - parameter: '"role"'
+- statement_terminator: ;
+- statement:
+  - alter_table_statement:
+    - keyword: ALTER
+    - keyword: TABLE
+    - table_reference:
+      - psql_variable:
+        - psql_variable_colon: ':'
+        - parameter: schema
+      - dot: .
+      - naked_identifier: users
+    - alter_table_action_segment:
+      - keyword: OWNER
+      - keyword: TO
+      - psql_variable:
+        - psql_variable_colon: ':'
+        - parameter: owner
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+          - array_accessor:
+            - start_square_bracket: '['
+            - numeric_literal: '1'
+            - slice: ':'
+            - numeric_literal: '2'
+            - end_square_bracket: ']'
+      - comma: ','
+      - select_clause_element:
+        - expression:
+          - cast_expression:
+            - column_reference:
+              - naked_identifier: b
+            - casting_operator: '::'
+            - data_type:
+              - keyword: int
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - psql_variable:
+                - psql_variable_colon: ':'
+                - parameter: schema
+              - dot: .
+              - naked_identifier: users
+- statement_terminator: ;

@@ -1,0 +1,26 @@
+file:
+- batch:
+  - statement:
+    - alter_schema_statement:
+      - keyword: ALTER
+      - keyword: SCHEMA
+      - table_reference:
+        - object_reference:
+          - naked_identifier: a
+      - keyword: TRANSFER
+      - object_reference:
+        - naked_identifier: b
+        - dot: .
+        - naked_identifier: c
+  - statement_terminator: ;
+  - statement:
+    - create_schema_statement:
+      - keyword: CREATE
+      - keyword: SCHEMA
+      - table_reference:
+        - object_reference:
+          - naked_identifier: d
+      - keyword: AUTHORIZATION
+      - role_reference:
+        - naked_identifier: dbo
+  - statement_terminator: ;

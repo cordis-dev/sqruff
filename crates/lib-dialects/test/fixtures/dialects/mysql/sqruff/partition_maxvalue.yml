@@ -1,0 +1,69 @@
+file:
+- statement:
+  - create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: t
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+        - naked_identifier: a
+        - data_type:
+          - data_type_identifier: INT
+      - comma: ','
+      - column_definition:
+        - naked_identifier: b
+        - data_type:
+          - data_type_identifier: INT
+      - end_bracket: )
+    - parameter: ENGINE
+    - comparison_operator:
+      - raw_comparison_operator: =
+    - parameter: InnoDB
+    - keyword: PARTITION
+    - keyword: BY
+    - keyword: RANGE
+    - expression:
+      - function:
+        - function_name:
+          - function_name_identifier: COLUMNS
+        - function_contents:
+          - bracketed:
+            - start_bracket: (
+            - expression:
+              - column_reference:
+                - naked_identifier: a
+            - comma: ','
+            - expression:
+              - column_reference:
+                - naked_identifier: b
+            - end_bracket: )
+    - bracketed:
+      - start_bracket: (
+      - keyword: PARTITION
+      - column_reference:
+        - naked_identifier: p
+      - keyword: VALUES
+      - keyword: LESS
+      - keyword: THAN
+      - bracketed:
+        - start_bracket: (
+        - expression:
+          - numeric_literal: '1'
+        - comma: ','
+        - keyword: MAXVALUE
+        - end_bracket: )
+      - comma: ','
+      - keyword: PARTITION
+      - column_reference:
+        - naked_identifier: q
+      - keyword: VALUES
+      - keyword: LESS
+      - keyword: THAN
+      - bracketed:
+        - start_bracket: (
+        - keyword: MAXVALUE
+        - end_bracket: )
+      - end_bracket: )
+- statement_terminator: ;

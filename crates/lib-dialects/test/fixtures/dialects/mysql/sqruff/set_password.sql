@@ -1,0 +1,2 @@
+SET PASSWORD FOR 'a'@'b' = PASSWORD('x');
+SET PASSWORD = 'x';

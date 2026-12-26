@@ -1,0 +1,77 @@
+file:
+- statement:
+  - create_transform_statement:
+    - keyword: CREATE
+    - keyword: TRANSFORM
+    - keyword: FOR
+    - data_type:
+      - naked_identifier: s
+      - dot: .
+      - data_type_identifier: t
+    - keyword: LANGUAGE
+    - naked_identifier: plperl
+    - bracketed:
+      - start_bracket: (
+      - keyword: FROM
+      - keyword: SQL
+      - keyword: WITH
+      - keyword: FUNCTION
+      - function_name:
+        - naked_identifier: s
+        - dot: .
+        - function_name_identifier: a
+      - bracketed:
+        - start_bracket: (
+        - data_type:
+          - data_type_identifier: internal
+        - end_bracket: )
+      - comma: ','
+      - keyword: TO
+      - keyword: SQL
+      - keyword: WITH
+      - keyword: FUNCTION
+      - function_name:
+        - naked_identifier: s
+        - dot: .
+        - function_name_identifier: b
+      - bracketed:
+        - start_bracket: (
+        - data_type:
+          - data_type_identifier: internal
+        - end_bracket: )
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - comment_clause:
+    - keyword: COMMENT
+    - keyword: ON
+    - keyword: TRANSFORM
+    - keyword: FOR
+    - data_type:
+      - naked_identifier: s
+      - dot: .
+      - data_type_identifier: t
+    - keyword: LANGUAGE
+    - naked_identifier: plperl
+    - keyword: IS
+    - quoted_literal: '''x'''
+- statement_terminator: ;
+- statement:
+  - create_conversion_statement:
+    - keyword: CREATE
+    - keyword: DEFAULT
+    - keyword: CONVERSION
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: c
+    - keyword: FOR
+    - quoted_literal: '''UTF8'''
+    - keyword: TO
+    - quoted_literal: '''LATIN1'''
+    - keyword: FROM
+    - function_name:
+      - naked_identifier: s
+      - dot: .
+      - function_name_identifier: convert
+- statement_terminator: ;

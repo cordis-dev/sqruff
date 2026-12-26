@@ -1,6 +1,6 @@
 file:
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
@@ -8,7 +8,7 @@ file:
     - keyword: createdb
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
@@ -17,7 +17,7 @@ file:
     - keyword: createdb
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
@@ -25,7 +25,7 @@ file:
     - keyword: nocreatedb
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
@@ -34,13 +34,14 @@ file:
     - keyword: nocreatedb
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
       - quoted_identifier: '"dbuser"'
     - keyword: reset
-    - parameter: var
+    - object_reference:
+      - naked_identifier: var
 - statement_terminator: ;
 - statement:
   - alter_user_statement:
@@ -130,7 +131,7 @@ file:
     - keyword: unrestricted
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
@@ -139,7 +140,7 @@ file:
     - quoted_literal: '''mdA51234567890123456780123456789012'''
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
@@ -168,7 +169,7 @@ file:
     - keyword: DISABLE
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
@@ -180,7 +181,7 @@ file:
     - quoted_literal: '''2017-12-31 23:59'''
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
@@ -193,14 +194,14 @@ file:
     - quoted_literal: '''2017-12-31 23:59'''
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
       - naked_identifier: admin
     - keyword: rename
     - keyword: to
-    - role_reference:
+    - object_reference:
       - naked_identifier: sysadmin
 - statement_terminator: ;
 - statement:
@@ -216,25 +217,27 @@ file:
       - naked_identifier: sysadmin
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
       - naked_identifier: admin
-    - keyword: connection
-    - keyword: limit
-    - numeric_literal: '10'
+    - connection_limit_segment:
+      - keyword: connection
+      - keyword: limit
+      - numeric_literal: '10'
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
       - naked_identifier: admin
     - keyword: with
-    - keyword: connection
-    - keyword: limit
-    - numeric_literal: '10'
+    - connection_limit_segment:
+      - keyword: connection
+      - keyword: limit
+      - numeric_literal: '10'
 - statement_terminator: ;
 - statement:
   - alter_user_statement:
@@ -302,13 +305,14 @@ file:
     - keyword: timeout
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
       - naked_identifier: dbuser
     - keyword: set
-    - parameter: var
+    - object_reference:
+      - naked_identifier: var
     - keyword: to
     - numeric_literal: '100'
 - statement_terminator: ;
@@ -326,13 +330,14 @@ file:
     - numeric_literal: '100'
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
       - naked_identifier: dbuser
     - keyword: set
-    - parameter: var
+    - object_reference:
+      - naked_identifier: var
     - comparison_operator:
       - raw_comparison_operator: =
     - quoted_literal: '''hi'''
@@ -352,13 +357,14 @@ file:
     - quoted_literal: '''hi'''
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
       - naked_identifier: dbuser
     - keyword: set
-    - parameter: var
+    - object_reference:
+      - naked_identifier: var
     - keyword: to
     - keyword: default
 - statement_terminator: ;
@@ -376,13 +382,14 @@ file:
     - keyword: default
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
       - naked_identifier: dbuser
     - keyword: set
-    - parameter: var
+    - object_reference:
+      - naked_identifier: var
     - comparison_operator:
       - raw_comparison_operator: =
     - keyword: default
@@ -402,13 +409,14 @@ file:
     - keyword: default
 - statement_terminator: ;
 - statement:
-  - alter_role_statement:
+  - alter_user_statement:
     - keyword: alter
     - keyword: user
     - role_reference:
       - naked_identifier: dbuser
     - keyword: reset
-    - parameter: var
+    - object_reference:
+      - naked_identifier: var
 - statement_terminator: ;
 - statement:
   - alter_user_statement:

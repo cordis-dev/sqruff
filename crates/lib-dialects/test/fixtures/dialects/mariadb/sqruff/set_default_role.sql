@@ -1,0 +1,3 @@
+SET DEFAULT ROLE writer;
+SET DEFAULT ROLE NONE;
+SET DEFAULT ROLE writer FOR 'app'@'%';

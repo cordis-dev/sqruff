@@ -20,11 +20,12 @@ file:
     - naked_identifier: fts5
     - bracketed:
       - start_bracket: (
-      - naked_identifier: sender
-      - comma: ','
-      - naked_identifier: title
-      - comma: ','
-      - naked_identifier: body
+      - virtual_table_arguments:
+        - naked_identifier: sender
+        - comma: ','
+        - naked_identifier: title
+        - comma: ','
+        - naked_identifier: body
       - end_bracket: )
 - statement_terminator: ;
 - statement:
@@ -41,11 +42,12 @@ file:
     - naked_identifier: fts5
     - bracketed:
       - start_bracket: (
-      - naked_identifier: name
-      - comma: ','
-      - naked_identifier: phone
-      - comma: ','
-      - naked_identifier: email
+      - virtual_table_arguments:
+        - naked_identifier: name
+        - comma: ','
+        - naked_identifier: phone
+        - comma: ','
+        - naked_identifier: email
       - end_bracket: )
 - statement_terminator: ;
 - statement:
@@ -61,9 +63,10 @@ file:
     - naked_identifier: fts3
     - bracketed:
       - start_bracket: (
-      - naked_identifier: content
-      - comma: ','
-      - naked_identifier: date
+      - virtual_table_arguments:
+        - naked_identifier: content
+        - comma: ','
+        - naked_identifier: date
       - end_bracket: )
 - statement_terminator: ;
 - statement:
@@ -77,13 +80,14 @@ file:
     - naked_identifier: fts5
     - bracketed:
       - start_bracket: (
-      - quoted_literal: '''email text'''
-      - comma: ','
-      - naked_identifier: user_id
-      - comma: ','
-      - numeric_literal: '100'
-      - comma: ','
-      - quoted_identifier: '"complex-field@!#"'
+      - virtual_table_arguments:
+        - quoted_literal: '''email text'''
+        - comma: ','
+        - naked_identifier: user_id
+        - comma: ','
+        - numeric_literal: '100'
+        - comma: ','
+        - quoted_identifier: '"complex-field@!#"'
       - end_bracket: )
 - statement_terminator: ;
 - statement:
@@ -102,13 +106,14 @@ file:
     - naked_identifier: fts5
     - bracketed:
       - start_bracket: (
-      - quoted_literal: '''email text'''
-      - comma: ','
-      - naked_identifier: user_id
-      - comma: ','
-      - numeric_literal: '0'
-      - comma: ','
-      - quoted_identifier: '"complex-field@!#"'
+      - virtual_table_arguments:
+        - quoted_literal: '''email text'''
+        - comma: ','
+        - naked_identifier: user_id
+        - comma: ','
+        - numeric_literal: '0'
+        - comma: ','
+        - quoted_identifier: '"complex-field@!#"'
       - end_bracket: )
 - statement_terminator: ;
 - statement:
@@ -122,16 +127,17 @@ file:
     - naked_identifier: fts5
     - bracketed:
       - start_bracket: (
-      - naked_identifier: a
-      - comma: ','
-      - naked_identifier: b
-      - comma: ','
-      - naked_identifier: c
-      - comma: ','
-      - naked_identifier: content
-      - comparison_operator:
-        - raw_comparison_operator: =
-      - quoted_literal: ''''''
+      - virtual_table_arguments:
+        - naked_identifier: a
+        - comma: ','
+        - naked_identifier: b
+        - comma: ','
+        - naked_identifier: c
+        - comma: ','
+        - naked_identifier: content
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: ''''''
       - end_bracket: )
 - statement_terminator: ;
 - statement:
@@ -145,14 +151,15 @@ file:
     - naked_identifier: fts5
     - bracketed:
       - start_bracket: (
-      - naked_identifier: a
-      - comma: ','
-      - naked_identifier: content
-      - comparison_operator:
-        - raw_comparison_operator: =
-      - object_reference:
-        - naked_identifier: main
-        - dot: .
-        - naked_identifier: emails
+      - virtual_table_arguments:
+        - naked_identifier: a
+        - comma: ','
+        - naked_identifier: content
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - object_reference:
+          - naked_identifier: main
+          - dot: .
+          - naked_identifier: emails
       - end_bracket: )
 - statement_terminator: ;

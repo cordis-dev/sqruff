@@ -1,0 +1,57 @@
+file:
+- delimiter_statement:
+  - keyword: DELIMITER
+  - delimiter_argument: $$
+- statement:
+  - create_view_statement:
+    - keyword: CREATE
+    - keyword: VIEW
+    - table_reference:
+      - naked_identifier: x$stats
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+        - naked_identifier: a
+      - end_bracket: )
+    - keyword: AS
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: b$c
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: y$z
+- statement_terminator: $$
+- statement:
+  - create_procedure_statement:
+    - keyword: CREATE
+    - keyword: PROCEDURE
+    - function_name:
+      - function_name_identifier: p
+    - procedure_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - end_bracket: )
+    - function_definition:
+      - transaction_statement:
+        - keyword: BEGIN
+        - statement:
+          - select_statement:
+            - select_clause:
+              - keyword: SELECT
+              - select_clause_element:
+                - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: END
+- statement_terminator: $$
+- delimiter_statement:
+  - keyword: DELIMITER
+  - delimiter_argument: ;

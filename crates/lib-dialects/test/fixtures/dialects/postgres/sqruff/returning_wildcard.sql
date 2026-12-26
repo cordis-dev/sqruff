@@ -1,0 +1,3 @@
+INSERT INTO "a"."b" ("c") VALUES (1) RETURNING "a"."b".*;
+UPDATE t SET a = 1 RETURNING t.*, t.a AS b;
+DELETE FROM t RETURNING t.*;

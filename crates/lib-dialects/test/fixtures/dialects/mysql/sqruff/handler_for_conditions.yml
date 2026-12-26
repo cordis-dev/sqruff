@@ -1,0 +1,44 @@
+file:
+- statement:
+  - create_procedure_statement:
+    - keyword: CREATE
+    - keyword: PROCEDURE
+    - function_name:
+      - function_name_identifier: p
+    - procedure_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - end_bracket: )
+    - function_definition:
+      - transaction_statement:
+        - keyword: BEGIN
+        - statement:
+          - declare_statement:
+            - keyword: DECLARE
+            - keyword: CONTINUE
+            - keyword: HANDLER
+            - keyword: FOR
+            - keyword: SQLSTATE
+            - quoted_literal: '''42S01'''
+            - comma: ','
+            - keyword: SQLSTATE
+            - quoted_literal: '''42S02'''
+            - statement:
+              - set_statement:
+                - keyword: SET
+                - variable: '@a'
+                - comparison_operator:
+                  - raw_comparison_operator: =
+                - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: END
+- statement_terminator: ;

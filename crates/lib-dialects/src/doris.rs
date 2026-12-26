@@ -156,23 +156,7 @@ pub fn raw_dialect() -> Dialect {
                     Ref::new("PartitionSegment").optional().to_matchable(),
                     Ref::new("DistributionSegment").optional().to_matchable(),
                     Ref::new("RollupSegment").optional().to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("PROPERTIES").to_matchable(),
-                        Bracketed::new(vec![
-                            Delimited::new(vec![
-                                Sequence::new(vec![
-                                    Ref::new("QuotedLiteralSegment").to_matchable(),
-                                    Ref::new("EqualsSegment").to_matchable(),
-                                    Ref::new("QuotedLiteralSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .config(|this| this.optional())
-                    .to_matchable(),
+                    Ref::new("PropertiesGrammar").optional().to_matchable(),
                 ])
                 .to_matchable(),
                 Sequence::new(vec![
@@ -189,23 +173,7 @@ pub fn raw_dialect() -> Dialect {
                     .config(|this| this.optional())
                     .to_matchable(),
                     Ref::new("CommentClauseSegment").optional().to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("PROPERTIES").to_matchable(),
-                        Bracketed::new(vec![
-                            Delimited::new(vec![
-                                Sequence::new(vec![
-                                    Ref::new("QuotedLiteralSegment").to_matchable(),
-                                    Ref::new("EqualsSegment").to_matchable(),
-                                    Ref::new("QuotedLiteralSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .config(|this| this.optional())
-                    .to_matchable(),
+                    Ref::new("PropertiesGrammar").optional().to_matchable(),
                     Ref::keyword("AS").to_matchable(),
                     optionally_bracketed(vec![Ref::new("SelectableGrammar").to_matchable()])
                         .to_matchable(),
@@ -541,23 +509,7 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .config(|this| this.optional())
                 .to_matchable(),
-                Sequence::new(vec![
-                    Ref::keyword("PROPERTIES").to_matchable(),
-                    Bracketed::new(vec![
-                        Delimited::new(vec![
-                            Sequence::new(vec![
-                                Ref::new("QuotedLiteralSegment").to_matchable(),
-                                Ref::new("EqualsSegment").to_matchable(),
-                                Ref::new("QuotedLiteralSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .config(|this| this.optional())
-                .to_matchable(),
+                Ref::new("PropertiesGrammar").optional().to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("COMMENT").to_matchable(),
                     Ref::new("QuotedLiteralSegment").to_matchable(),
@@ -616,6 +568,97 @@ pub fn raw_dialect() -> Dialect {
             .to_matchable(),
         ])
         .to_matchable(),
+    );
+    doris.add([
+        (
+            // `PROPERTIES ("key" = "value", ...)`
+            "PropertiesGrammar".into(),
+            Sequence::new(vec![
+                Ref::keyword("PROPERTIES").to_matchable(),
+                Bracketed::new(vec![
+                    Delimited::new(vec![
+                        Sequence::new(vec![
+                            Ref::new("LiteralGrammar").to_matchable(),
+                            Ref::new("EqualsSegment").to_matchable(),
+                            Ref::new("LiteralGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "CreateStorageVaultStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CreateStorageVaultStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("CREATE").to_matchable(),
+                    Ref::keyword("STORAGE").to_matchable(),
+                    Ref::keyword("VAULT").to_matchable(),
+                    Ref::new("IfNotExistsGrammar").optional().to_matchable(),
+                    Ref::new("ObjectReferenceSegment").to_matchable(),
+                    Ref::new("PropertiesGrammar").to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "SetDefaultStorageVaultStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::SetStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("SET").to_matchable(),
+                    Ref::new("ObjectReferenceSegment").to_matchable(),
+                    Ref::keyword("AS").to_matchable(),
+                    Ref::keyword("DEFAULT").to_matchable(),
+                    Ref::keyword("STORAGE").to_matchable(),
+                    Ref::keyword("VAULT").to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "ShowStorageVaultsStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::ShowStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("SHOW").to_matchable(),
+                    Ref::keyword("STORAGE").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("VAULT").to_matchable(),
+                        Ref::keyword("VAULTS").to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+    ]);
+    doris.replace_grammar(
+        "StatementSegment",
+        doris
+            .grammar("StatementSegment")
+            .match_grammar(&doris)
+            .unwrap()
+            .copy(
+                Some(vec![
+                    Ref::new("CreateStorageVaultStatementSegment").to_matchable(),
+                    Ref::new("SetDefaultStorageVaultStatementSegment").to_matchable(),
+                    Ref::new("ShowStorageVaultsStatementSegment").to_matchable(),
+                ]),
+                None,
+                None,
+                None,
+                Vec::new(),
+                false,
+            ),
     );
     doris
 }

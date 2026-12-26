@@ -8,7 +8,7 @@ use sqruff_lib_core::parser::grammar::anyof::{
 };
 use sqruff_lib_core::parser::grammar::delimited::Delimited;
 use sqruff_lib_core::parser::grammar::sequence::{Bracketed, Sequence};
-use sqruff_lib_core::parser::grammar::{Nothing, Ref};
+use sqruff_lib_core::parser::grammar::{Anything, Nothing, Ref};
 use sqruff_lib_core::parser::lexer::Matcher;
 use sqruff_lib_core::parser::matchable::MatchableTrait;
 use sqruff_lib_core::parser::node_matcher::NodeMatcher;
@@ -62,6 +62,10 @@ pub fn raw_dialect() -> Dialect {
         "YES",
     ]);
 
+    db2_dialect.replace_grammar(
+        "WhereClauseSegment",
+        super::ansi::where_or_current_of_clause(),
+    );
     db2_dialect.replace_grammar(
         "FunctionContentsExpressionGrammar",
         one_of(vec![
@@ -1200,6 +1204,28 @@ pub fn raw_dialect() -> Dialect {
             ])
             .to_matchable()
         })
+        .to_matchable(),
+    );
+
+    db2_dialect.replace_grammar(
+        "ColumnGeneratedGrammar",
+        Sequence::new(vec![
+            Ref::keyword("GENERATED").to_matchable(),
+            one_of(vec![
+                Ref::keyword("ALWAYS").to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("BY").to_matchable(),
+                    Ref::keyword("DEFAULT").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+            Ref::keyword("AS").to_matchable(),
+            Ref::keyword("IDENTITY").to_matchable(),
+            Bracketed::new(vec![Anything::new().to_matchable()])
+                .config(|this| this.optional())
+                .to_matchable(),
+        ])
         .to_matchable(),
     );
 

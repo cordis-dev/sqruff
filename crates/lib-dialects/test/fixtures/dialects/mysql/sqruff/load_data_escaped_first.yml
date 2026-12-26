@@ -1,0 +1,48 @@
+file:
+- statement:
+  - load_data_statement:
+    - keyword: LOAD
+    - keyword: DATA
+    - keyword: LOCAL
+    - keyword: INFILE
+    - quoted_literal: '''a.csv'''
+    - keyword: INTO
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: a
+    - keyword: FIELDS
+    - keyword: TERMINATED
+    - keyword: BY
+    - quoted_literal: ''','''
+    - keyword: ESCAPED
+    - keyword: BY
+    - quoted_literal: '''\\'''
+    - keyword: OPTIONALLY
+    - keyword: ENCLOSED
+    - keyword: BY
+    - quoted_literal: '''"'''
+    - keyword: LINES
+    - keyword: TERMINATED
+    - keyword: BY
+    - quoted_literal: '''\n'''
+    - keyword: IGNORE
+    - numeric_literal: '1'
+    - keyword: LINES
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+        - variable: '@a'
+      - comma: ','
+      - column_reference:
+        - naked_identifier: b
+      - end_bracket: )
+    - set_clause_list:
+      - keyword: SET
+      - set_clause:
+        - column_reference:
+          - naked_identifier: a
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - column_reference:
+          - variable: '@a'
+- statement_terminator: ;

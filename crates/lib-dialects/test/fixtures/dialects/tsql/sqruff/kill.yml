@@ -1,0 +1,14 @@
+file:
+- batch:
+  - statement:
+    - kill_statement:
+      - keyword: KILL
+      - numeric_literal: '55'
+  - statement_terminator: ;
+  - statement:
+    - kill_statement:
+      - keyword: KILL
+      - numeric_literal: '54'
+      - keyword: WITH
+      - keyword: STATUSONLY
+  - statement_terminator: ;

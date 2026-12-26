@@ -478,3 +478,39 @@ test_pass_mysql_account_names_are_case_sensitive:
   configs:
     core:
       dialect: mysql
+
+test_pass_mysql_name_without_letters:
+  pass_str: SELECT 2020_01, id FROM orders;
+  configs:
+    core:
+      dialect: mysql
+
+test_pass_mysql_placeholders_are_case_sensitive:
+  pass_str: SELECT a FROM t WHERE b = :userId;
+  configs:
+    core:
+      dialect: mysql
+
+test_pass_oracle_password_is_case_sensitive:
+  pass_str: |
+    SELECT a FROM t;
+    ALTER USER u IDENTIFIED BY New1 REPLACE Old1;
+  configs:
+    core:
+      dialect: oracle
+
+test_pass_tsql_option_names:
+  pass_str: |
+    SELECT a FROM t;
+    BACKUP DATABASE x TO DISK = N'y' WITH INIT, COMPRESSION;
+    CREATE EVENT SESSION s ON SERVER ADD EVENT sqlserver.x
+    WITH (MAX_MEMORY = 4 KB, EVENT_RETENTION_MODE = NO_EVENT_LOSS);
+  configs:
+    core:
+      dialect: tsql
+
+test_pass_clickhouse_index_type:
+  pass_str: CREATE TABLE T (A Int64, INDEX I A TYPE minmax) ENGINE = Log;
+  configs:
+    core:
+      dialect: clickhouse

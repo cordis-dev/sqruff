@@ -816,7 +816,7 @@ test_fail_tsql_statement_before_unparsable_section_reports_only_parse_error:
   line_numbers: [2]
   fail_str: |
     CREATE SCHEMA ai
-        AUTHORIZATION [dbo];
+        NOT VALID [dbo];
   configs:
     core:
       dialect: tsql

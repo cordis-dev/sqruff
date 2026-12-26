@@ -1,0 +1,77 @@
+file:
+- batch:
+  - statement:
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: a
+          - alias_expression:
+            - alias_operator:
+              - keyword: AS
+            - quoted_literal: N'x y'
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - openjson_segment:
+                - keyword: OPENJSON
+                - bracketed:
+                  - start_bracket: (
+                  - expression:
+                    - parameterized_expression:
+                      - tsql_variable: '@json'
+                  - end_bracket: )
+                - openjson_with_clause:
+                  - keyword: WITH
+                  - bracketed:
+                    - start_bracket: (
+                    - naked_identifier: a
+                    - data_type:
+                      - keyword: INT
+                    - quoted_literal: N'$.a'
+                    - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - create_sequence_statement:
+      - keyword: CREATE
+      - keyword: SEQUENCE
+      - column_reference:
+        - naked_identifier: s
+      - keyword: AS
+      - data_type:
+        - keyword: INT
+      - create_sequence_options_segment:
+        - keyword: START
+        - keyword: WITH
+        - numeric_literal: '10'
+      - create_sequence_options_segment:
+        - keyword: INCREMENT
+        - keyword: BY
+        - numeric_literal: '1'
+  - statement_terminator: ;
+  - statement:
+    - create_external_data_source_statement:
+      - keyword: CREATE
+      - keyword: EXTERNAL
+      - keyword: DATA
+      - keyword: SOURCE
+      - object_reference:
+        - naked_identifier: e
+      - keyword: WITH
+      - bracketed:
+        - start_bracket: (
+        - keyword: TYPE
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - naked_identifier: HADOOP
+        - comma: ','
+        - table_location_clause:
+          - keyword: LOCATION
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - quoted_literal: '''x'''
+        - end_bracket: )
+  - statement_terminator: ;

@@ -41,6 +41,7 @@ pub fn raw_dialect() -> Dialect {
     let postgres_expression_c = postgres_dialect.grammar("Expression_C_Grammar");
     let mut duckdb_dialect = postgres_dialect;
     duckdb_dialect.name = DialectKind::Duckdb;
+    duckdb_dialect.client_command = Some(ansi::dot_command);
 
     duckdb_dialect.sets_mut("datetime_units").extend([
         "DAYS",
@@ -101,12 +102,6 @@ pub fn raw_dialect() -> Dialect {
         (
             "PowerOperatorSegment".into(),
             TypedParser::new(SyntaxKind::PowerOperator, SyntaxKind::BinaryOperator)
-                .to_matchable()
-                .into(),
-        ),
-        (
-            "AbsoluteValueOperatorSegment".into(),
-            TypedParser::new(SyntaxKind::At, SyntaxKind::SignIndicator)
                 .to_matchable()
                 .into(),
         ),
@@ -467,6 +462,7 @@ pub fn raw_dialect() -> Dialect {
                         Ref::new("LiteralGrammar").to_matchable(),
                         Ref::new("NakedIdentifierSegment").to_matchable(),
                         Ref::new("QuotedIdentifierSegment").to_matchable(),
+                        Ref::new("ExpressionSegment").to_matchable(),
                     ])
                     .to_matchable(),
                 ])
@@ -480,22 +476,7 @@ pub fn raw_dialect() -> Dialect {
                     .config(|this| this.optional())
                     .to_matchable(),
                     Ref::new("ParameterNameSegment").to_matchable(),
-                    one_of(vec![
-                        Ref::keyword("TO").to_matchable(),
-                        Ref::new("EqualsSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    one_of(vec![
-                        Ref::keyword("DEFAULT").to_matchable(),
-                        Delimited::new(vec![
-                            Ref::new("LiteralGrammar").to_matchable(),
-                            Ref::new("NakedIdentifierSegment").to_matchable(),
-                            Ref::new("QuotedIdentifierSegment").to_matchable(),
-                            Ref::new("OnKeywordAsIdentifierSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
+                    Ref::new("ParameterValueGrammar").to_matchable(),
                 ])
                 .to_matchable(),
             ])
@@ -1617,19 +1598,6 @@ pub fn raw_dialect() -> Dialect {
             ])
             .to_matchable()
         })
-        .to_matchable(),
-    );
-
-    duckdb_dialect.replace_grammar(
-        "SelectClauseElementSegment",
-        one_of(vec![
-            Ref::new("WildcardExpressionSegment").to_matchable(),
-            Sequence::new(vec![
-                Ref::new("BaseExpressionElementGrammar").to_matchable(),
-                Ref::new("AliasExpressionSegment").optional().to_matchable(),
-            ])
-            .to_matchable(),
-        ])
         .to_matchable(),
     );
 

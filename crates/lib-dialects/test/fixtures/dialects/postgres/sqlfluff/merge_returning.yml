@@ -170,7 +170,7 @@ file:
             - start_bracket: (
             - end_bracket: )
     - comma: ','
-    - expression:
+    - wildcard_expression:
       - wildcard_identifier:
         - naked_identifier: w
         - dot: .

@@ -452,6 +452,13 @@ pub fn raw_dialect() -> Dialect {
                 .into(),
         ),
         (
+            // Any word, also a reserved one.
+            "NakedIdentifierFullSegment".into(),
+            TypedParser::new(SyntaxKind::Word, SyntaxKind::NakedIdentifier)
+                .to_matchable()
+                .into(),
+        ),
+        (
             "SingleQuotedIdentifierSegment".into(),
             TypedParser::new(SyntaxKind::SingleQuote, SyntaxKind::QuotedIdentifier)
                 .to_matchable()
@@ -1665,7 +1672,11 @@ pub fn raw_dialect() -> Dialect {
                         .to_matchable(),
                         Sequence::new(vec![
                             Ref::new("CommaSegment").to_matchable(),
-                            Ref::new("NumericLiteralSegment").to_matchable(),
+                            one_of(vec![
+                                Ref::new("NumericLiteralSegment").to_matchable(),
+                                Ref::new("ExpressionSegment").to_matchable(),
+                            ])
+                            .to_matchable(),
                         ])
                         .to_matchable(),
                     ])
@@ -5345,6 +5356,26 @@ pub fn raw_dialect() -> Dialect {
     ansi_dialect
 }
 
+/// `WHERE a = 1`, or `WHERE CURRENT OF cursor` for dialects with procedures.
+pub(crate) fn where_or_current_of_clause() -> Matchable {
+    Sequence::new(vec![
+        Ref::keyword("WHERE").to_matchable(),
+        MetaSegment::implicit_indent().to_matchable(),
+        one_of(vec![
+            Sequence::new(vec![
+                Ref::keyword("CURRENT").to_matchable(),
+                Ref::keyword("OF").to_matchable(),
+                Ref::new("SingleIdentifierGrammar").to_matchable(),
+            ])
+            .to_matchable(),
+            optionally_bracketed(vec![Ref::new("ExpressionSegment").to_matchable()]).to_matchable(),
+        ])
+        .to_matchable(),
+        MetaSegment::dedent().to_matchable(),
+    ])
+    .to_matchable()
+}
+
 pub fn select_clause_element() -> Matchable {
     one_of(vec![
         // *, blah.*, blah.blah.*, etc.
@@ -5875,6 +5906,7 @@ fn access_object_segment() -> Matchable {
             .to_matchable(),
         ])
         .to_matchable(),
+        Delimited::new(vec![Ref::new("ObjectReferenceSegment").to_matchable()]).to_matchable(),
         Sequence::new(vec![
             Ref::keyword("LARGE").to_matchable(),
             Ref::keyword("OBJECT").to_matchable(),
@@ -5907,7 +5939,7 @@ fn grant_statement_segment() -> Matchable {
                 Ref::new("UserReferenceSegment").to_matchable(),
             ])
             .to_matchable(),
-            Ref::new("ObjectReferenceSegment").to_matchable(),
+            Delimited::new(vec![Ref::new("ObjectReferenceSegment").to_matchable()]).to_matchable(),
         ])
         .to_matchable(),
         Ref::keyword("TO").to_matchable(),
@@ -5960,7 +5992,7 @@ fn revoke_statement_segment() -> Matchable {
                 Ref::new("UserReferenceSegment").to_matchable(),
             ])
             .to_matchable(),
-            Ref::new("UserReferenceSegment").to_matchable(),
+            Delimited::new(vec![Ref::new("UserReferenceSegment").to_matchable()]).to_matchable(),
         ])
         .to_matchable(),
         Ref::keyword("FROM").to_matchable(),
@@ -5968,6 +6000,63 @@ fn revoke_statement_segment() -> Matchable {
         Ref::new("DropBehaviorGrammar").optional().to_matchable(),
     ])
     .to_matchable()
+}
+
+/// A dotted name. After a dot even a reserved word is a plain name, as in `public.group`.
+pub(crate) fn dotted_reference(part: Matchable) -> Matchable {
+    Sequence::new(vec![
+        part.clone(),
+        AnyNumberOf::new(vec![
+            Sequence::new(vec![
+                Ref::new("ObjectReferenceDelimiterGrammar").to_matchable(),
+                part,
+            ])
+            .to_matchable(),
+            Sequence::new(vec![
+                Ref::new("ObjectReferenceDelimiterGrammar").to_matchable(),
+                Ref::new("NakedIdentifierFullSegment").to_matchable(),
+            ])
+            .allow_gaps(false)
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    ])
+    .to_matchable()
+}
+
+/// Match the keywords of a space separated phrase, e.g. `SHOW VIEW`.
+pub(crate) fn keywords(phrase: &'static str) -> Matchable {
+    Sequence::new(
+        phrase
+            .split(' ')
+            .map(|keyword| Ref::keyword(keyword).to_matchable())
+            .collect(),
+    )
+    .to_matchable()
+}
+
+/// One of several keyword phrases, such as `READ ONLY` or `READ WRITE`.
+pub(crate) fn any_keywords(alternatives: &[&'static str]) -> Matchable {
+    one_of(alternatives.iter().map(|words| keywords(words)).collect()).to_matchable()
+}
+
+/// A sequence of elements that can be left out as a whole.
+pub(crate) fn optional_sequence(elements: Vec<Matchable>) -> Matchable {
+    Sequence::new(elements)
+        .config(|this| this.optional())
+        .to_matchable()
+}
+
+pub(crate) fn is_one_of(word: &str, names: &[&str]) -> bool {
+    names.iter().any(|name| word.eq_ignore_ascii_case(name))
+}
+
+/// The whole line of a client command such as `.mode csv`. It is not SQL.
+pub(crate) fn dot_command(forward_string: &str) -> Option<&str> {
+    let name = forward_string.strip_prefix('.')?;
+    name.starts_with(|c: char| c.is_ascii_alphabetic())
+        .then(|| forward_string.lines().next())
+        .flatten()
 }
 
 pub fn wildcard_expression_segment() -> Matchable {

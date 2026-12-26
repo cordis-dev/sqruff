@@ -1,0 +1,98 @@
+file:
+- statement:
+  - transaction_statement:
+    - keyword: BEGIN
+    - keyword: READ
+    - keyword: ONLY
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: ABORT
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: BEGIN
+    - keyword: TRANSACTION
+    - keyword: ISOLATION
+    - keyword: LEVEL
+    - keyword: REPEATABLE
+    - keyword: READ
+    - keyword: READ
+    - keyword: ONLY
+- statement_terminator: ;
+- statement:
+  - savepoint_statement:
+    - keyword: SAVEPOINT
+    - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - savepoint_statement:
+    - keyword: ROLLBACK
+    - keyword: TO
+    - keyword: SAVEPOINT
+    - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - savepoint_statement:
+    - keyword: ROLLBACK
+    - keyword: WORK
+    - keyword: TO
+    - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - savepoint_statement:
+    - keyword: RELEASE
+    - keyword: SAVEPOINT
+    - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - savepoint_statement:
+    - keyword: RELEASE
+    - naked_identifier: a
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: COMMIT
+    - keyword: AND
+    - keyword: CHAIN
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: START
+    - keyword: TRANSACTION
+    - keyword: ISOLATION
+    - keyword: LEVEL
+    - keyword: SERIALIZABLE
+    - comma: ','
+    - keyword: READ
+    - keyword: ONLY
+    - comma: ','
+    - keyword: NOT
+    - keyword: DEFERRABLE
+- statement_terminator: ;
+- statement:
+  - set_statement:
+    - keyword: SET
+    - keyword: TRANSACTION
+    - keyword: ISOLATION
+    - keyword: LEVEL
+    - keyword: READ
+    - keyword: COMMITTED
+- statement_terminator: ;
+- statement:
+  - set_statement:
+    - keyword: SET
+    - keyword: TRANSACTION
+    - keyword: SNAPSHOT
+    - quoted_literal: '''00000003-0000001B-1'''
+- statement_terminator: ;
+- statement:
+  - set_statement:
+    - keyword: SET
+    - keyword: SESSION
+    - keyword: CHARACTERISTICS
+    - keyword: AS
+    - keyword: TRANSACTION
+    - keyword: READ
+    - keyword: ONLY
+- statement_terminator: ;

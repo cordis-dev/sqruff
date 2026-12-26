@@ -1,0 +1,129 @@
+file:
+- batch:
+  - statement:
+    - create_login_statement:
+      - keyword: CREATE
+      - keyword: LOGIN
+      - object_reference:
+        - naked_identifier: a
+      - keyword: WITH
+      - keyword: PASSWORD
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_literal: '''x'''
+      - comma: ','
+      - keyword: DEFAULT_DATABASE
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_identifier: '[d]'
+      - comma: ','
+      - keyword: CHECK_POLICY
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - keyword: OFF
+  - statement_terminator: ;
+  - statement:
+    - create_login_statement:
+      - keyword: CREATE
+      - keyword: LOGIN
+      - object_reference:
+        - naked_identifier: b
+      - keyword: WITH
+      - keyword: PASSWORD
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - numeric_literal: '0x01'
+      - keyword: HASHED
+      - comma: ','
+      - keyword: SID
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - numeric_literal: '0x02'
+  - statement_terminator: ;
+  - statement:
+    - create_login_statement:
+      - keyword: CREATE
+      - keyword: LOGIN
+      - object_reference:
+        - quoted_identifier: '[c\d]'
+      - keyword: FROM
+      - keyword: WINDOWS
+      - keyword: WITH
+      - keyword: DEFAULT_DATABASE
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_identifier: '[master]'
+  - statement_terminator: ;
+  - statement:
+    - alter_login_statement:
+      - keyword: ALTER
+      - keyword: LOGIN
+      - object_reference:
+        - naked_identifier: a
+      - keyword: DISABLE
+  - statement_terminator: ;
+  - statement:
+    - alter_login_statement:
+      - keyword: ALTER
+      - keyword: LOGIN
+      - object_reference:
+        - naked_identifier: a
+      - keyword: WITH
+      - property_name_identifier: PASSWORD
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_literal: '''x'''
+  - statement_terminator: ;
+  - statement:
+    - alter_login_statement:
+      - keyword: ALTER
+      - keyword: LOGIN
+      - object_reference:
+        - naked_identifier: a
+      - keyword: WITH
+      - property_name_identifier: PASSWORD
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_literal: '''x'''
+      - keyword: OLD_PASSWORD
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - quoted_literal: '''y'''
+  - statement_terminator: ;
+  - statement:
+    - alter_login_statement:
+      - keyword: ALTER
+      - keyword: LOGIN
+      - object_reference:
+        - naked_identifier: a
+      - keyword: WITH
+      - keyword: NO
+      - keyword: CREDENTIAL
+  - statement_terminator: ;
+  - statement:
+    - drop_login_statement:
+      - keyword: DROP
+      - keyword: LOGIN
+      - object_reference:
+        - naked_identifier: a
+  - statement_terminator: ;
+  - statement:
+    - alter_server_role_statement:
+      - keyword: ALTER
+      - keyword: SERVER
+      - keyword: ROLE
+      - role_reference:
+        - naked_identifier: sysadmin
+      - keyword: ADD
+      - keyword: MEMBER
+      - role_reference:
+        - quoted_identifier: '[a]'
+  - statement_terminator: ;
+  - statement:
+    - drop_server_role_statement:
+      - keyword: DROP
+      - keyword: SERVER
+      - keyword: ROLE
+      - role_reference:
+        - naked_identifier: r
+  - statement_terminator: ;

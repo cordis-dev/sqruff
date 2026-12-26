@@ -438,6 +438,20 @@ fn table_constraint_body_grammar() -> Matchable {
     .to_matchable()
 }
 
+/// `(integer, text)`
+fn bracketed_datatypes() -> Bracketed {
+    Bracketed::new(vec![
+        Delimited::new(vec![Ref::new("DatatypeSegment").to_matchable()]).to_matchable(),
+    ])
+}
+
+/// The characters of an operator, which are separate tokens.
+fn operator_symbols(kind: SyntaxKind) -> AnyNumberOf {
+    AnyNumberOf::new(vec![
+        RegexParser::new(r"^[+\-*/<>=~!@#%^&|`?]+$", kind).to_matchable(),
+    ])
+}
+
 pub fn raw_dialect() -> Dialect {
     let mut postgres = ansi::raw_dialect();
     postgres.name = DialectKind::Postgres;
@@ -456,6 +470,12 @@ pub fn raw_dialect() -> Dialect {
     );
 
     postgres.insert_lexer_matchers(vec![
+        // `?||'%'` is a placeholder and a concatenation, not the operator `?|`.
+        Matcher::native(
+            "placeholder_before_concat",
+            |cursor| cursor.shift() == '?' && cursor.peek() == '|' && cursor.peek_next() == '|',
+            SyntaxKind::JsonOperator
+        ),
         Matcher::regex(
             "unicode_single_quote",
             r"(?si)U&'([^']|'')*'(\s*UESCAPE\s*'[^0-9A-Fa-f'+\-\s)]')?",
@@ -480,7 +500,7 @@ pub fn raw_dialect() -> Dialect {
         // prefix.
         Matcher::regex(
             "json_operator",
-            r#"->>?|#>>?|@[>@?]|<@|\?[|&]?|#-"#,
+            r#"->>?|#>>?|@[>@?]|<@|\?{1,2}[|&]?|#-"#,
             SyntaxKind::JsonOperator
         ),
         Matcher::regex(
@@ -562,7 +582,7 @@ pub fn raw_dialect() -> Dialect {
             r"(?s)('')+?(?!')|('.*?(?<!')(?:'')*'(?!'))",
             SyntaxKind::SingleQuote,
         ),
-        Matcher::regex("double_quote", r#"(?s)".+?""#, SyntaxKind::DoubleQuote),
+        Matcher::regex("double_quote", r#"(?s)"([^"]|"")+""#, SyntaxKind::DoubleQuote),
         Matcher::regex("word", r"[\p{L}_][\p{L}\p{N}_$]*", SyntaxKind::Word),
         Matcher::legacy(
             "numeric_literal",
@@ -593,10 +613,11 @@ pub fn raw_dialect() -> Dialect {
     postgres
         .sets_mut("unreserved_keywords")
         .retain(|keyword| !not_keywords.contains(keyword));
-    // PostgreSQL 17 MERGE qualifiers; keep both usable as identifiers.
+    // SOURCE and TARGET are PostgreSQL 17 MERGE qualifiers. Keep all usable as identifiers.
     postgres
         .sets_mut("unreserved_keywords")
         .extend(["SOURCE", "TARGET"]);
+    postgres.add_parser_keywords(["TAG"]);
 
     postgres.replace_grammar(
         "UnknownLiteralSegment",
@@ -693,14 +714,15 @@ pub fn raw_dialect() -> Dialect {
                     Ref::keyword("OPERATOR").to_matchable(),
                     Bracketed::new(vec![
                         Sequence::new(vec![
-                            Ref::new("NakedIdentifierSegment").to_matchable(),
-                            Ref::new("DotSegment").to_matchable(),
-                            AnyNumberOf::new(vec![
-                                RegexParser::new(r"^[!<>=~@#%^&|`?+\-*/]+$", SyntaxKind::Operator)
-                                    .to_matchable(),
+                            Sequence::new(vec![
+                                Ref::new("NakedIdentifierSegment").to_matchable(),
+                                Ref::new("DotSegment").to_matchable(),
                             ])
-                            .config(|this| this.min_times(1))
+                            .config(|this| this.optional())
                             .to_matchable(),
+                            operator_symbols(SyntaxKind::Operator)
+                                .config(|this| this.min_times(1))
+                                .to_matchable(),
                         ])
                         .to_matchable(),
                     ])
@@ -820,12 +842,6 @@ pub fn raw_dialect() -> Dialect {
                     this.min_times(1);
                     this.disallow_gaps();
                 })
-                .to_matchable()
-                .into(),
-        ),
-        (
-            "NakedIdentifierFullSegment".into(),
-            TypedParser::new(SyntaxKind::Word, SyntaxKind::NakedIdentifier)
                 .to_matchable()
                 .into(),
         ),
@@ -1073,17 +1089,89 @@ pub fn raw_dialect() -> Dialect {
                 .into(),
         ),
         (
+            // `{TO | =} {value | DEFAULT}`
+            "ParameterValueGrammar".into(),
+            Sequence::new(vec![
+                one_of(vec![
+                    Ref::keyword("TO").to_matchable(),
+                    Ref::new("EqualsSegment").to_matchable(),
+                ])
+                .to_matchable(),
+                one_of(vec![
+                    Ref::keyword("DEFAULT").to_matchable(),
+                    Delimited::new(vec![
+                        Ref::new("LiteralGrammar").to_matchable(),
+                        Ref::new("NakedIdentifierSegment").to_matchable(),
+                        Ref::new("QuotedIdentifierSegment").to_matchable(),
+                        Ref::new("OnKeywordAsIdentifierSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "SetParameterGrammar".into(),
+            Sequence::new(vec![
+                Ref::keyword("SET").to_matchable(),
+                Ref::new("QualifiedParameterNameGrammar").to_matchable(),
+                one_of(vec![
+                    Ref::new("ParameterValueGrammar").to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("FROM").to_matchable(),
+                        Ref::keyword("CURRENT").to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "ResetParameterGrammar".into(),
+            Sequence::new(vec![
+                Ref::keyword("RESET").to_matchable(),
+                one_of(vec![
+                    Ref::keyword("ALL").to_matchable(),
+                    Ref::new("QualifiedParameterNameGrammar").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "OwnerToGrammar".into(),
+            Sequence::new(vec![
+                Ref::keyword("OWNER").to_matchable(),
+                Ref::keyword("TO").to_matchable(),
+                one_of(vec![
+                    // Any word, so also `CURRENT_ROLE`, `CURRENT_USER` and `SESSION_USER`.
+                    Ref::new("ParameterNameSegment").to_matchable(),
+                    Ref::new("PsqlVariableGrammar").to_matchable(),
+                    Ref::new("QuotedIdentifierSegment").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
             "QualifiedParameterNameGrammar".into(),
             Sequence::new(vec![
                 Ref::new("ParameterNameSegment").to_matchable(),
-                Sequence::new(vec![
-                    Ref::new("DotSegment").to_matchable(),
-                    Ref::new("ParameterNameSegment").to_matchable(),
+                AnyNumberOf::new(vec![
+                    Sequence::new(vec![
+                        Ref::new("DotSegment").to_matchable(),
+                        Ref::new("ParameterNameSegment").to_matchable(),
+                    ])
+                    .allow_gaps(false)
+                    .to_matchable(),
                 ])
-                .config(|this| {
-                    this.allow_gaps = false;
-                    this.optional();
-                })
+                .config(|this| this.disallow_gaps())
                 .to_matchable(),
             ])
             .allow_gaps(false)
@@ -1333,7 +1421,10 @@ pub fn raw_dialect() -> Dialect {
                 .copy(
                     Some(vec![
                         Ref::new("DollarNumericLiteralSegment").to_matchable(),
+                        // The placeholder of JDBC and DuckDB.
+                        StringParser::new("?", SyntaxKind::QuestionMark).to_matchable(),
                         Ref::new("PsqlVariableGrammar").to_matchable(),
+                        Ref::new("AtParameterValueGrammar").to_matchable(),
                     ]),
                     None,
                     Some(Ref::new("ArrayLiteralSegment").to_matchable()),
@@ -1626,6 +1717,32 @@ pub fn raw_dialect() -> Dialect {
             .into(),
         ),
     ]);
+
+    // `TABLE name` is short for `SELECT * FROM name`.
+    postgres.add([(
+        "TableStatementSegment".into(),
+        NodeMatcher::new(SyntaxKind::TableStatement, |_| {
+            Sequence::new(vec![
+                Ref::keyword("TABLE").to_matchable(),
+                Ref::keyword("ONLY").optional().to_matchable(),
+                Ref::new("TableReferenceSegment").to_matchable(),
+            ])
+            .to_matchable()
+        })
+        .to_matchable()
+        .into(),
+    )]);
+    postgres.replace_grammar(
+        "NonSetSelectableGrammar",
+        postgres.grammar("NonSetSelectableGrammar").copy(
+            Some(vec![Ref::new("TableStatementSegment").to_matchable()]),
+            None,
+            None,
+            None,
+            Vec::new(),
+            false,
+        ),
+    );
 
     postgres.replace_grammar("DatatypeSegment", build_datatype_segment_grammar(false));
 
@@ -1935,22 +2052,7 @@ pub fn raw_dialect() -> Dialect {
                             Ref::new("SchemaReferenceSegment").to_matchable(),
                         ])
                         .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("OWNER").to_matchable(),
-                            Ref::keyword("TO").to_matchable(),
-                            one_of(vec![
-                                one_of(vec![
-                                    Ref::new("ParameterNameSegment").to_matchable(),
-                                    Ref::new("QuotedIdentifierSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                                Ref::keyword("CURRENT_ROLE").to_matchable(),
-                                Ref::keyword("CURRENT_USER").to_matchable(),
-                                Ref::keyword("SESSION_USER").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
+                        Ref::new("OwnerToGrammar").to_matchable(),
                         Sequence::new(vec![
                             Ref::keyword("NO").optional().to_matchable(),
                             Ref::keyword("DEPENDS").to_matchable(),
@@ -2037,42 +2139,8 @@ pub fn raw_dialect() -> Dialect {
                             Ref::new("ParameterNameSegment").to_matchable(),
                         ])
                         .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("SET").to_matchable(),
-                            Ref::new("ParameterNameSegment").to_matchable(),
-                            one_of(vec![
-                                Sequence::new(vec![
-                                    one_of(vec![
-                                        Ref::keyword("TO").to_matchable(),
-                                        Ref::new("EqualsSegment").to_matchable(),
-                                    ])
-                                    .to_matchable(),
-                                    one_of(vec![
-                                        Ref::new("LiteralGrammar").to_matchable(),
-                                        Ref::new("NakedIdentifierSegment").to_matchable(),
-                                        Ref::keyword("DEFAULT").to_matchable(),
-                                    ])
-                                    .to_matchable(),
-                                ])
-                                .to_matchable(),
-                                Sequence::new(vec![
-                                    Ref::keyword("FROM").to_matchable(),
-                                    Ref::keyword("CURRENT").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("RESET").to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("ALL").to_matchable(),
-                                Ref::new("ParameterNameSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
+                        Ref::new("SetParameterGrammar").to_matchable(),
+                        Ref::new("ResetParameterGrammar").to_matchable(),
                     ])
                     .to_matchable(),
                     Ref::keyword("RESTRICT").optional().to_matchable(),
@@ -2124,15 +2192,7 @@ pub fn raw_dialect() -> Dialect {
                             .to_matchable(),
                         ])
                         .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("RESET").to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("ALL").to_matchable(),
-                                Ref::new("ParameterNameSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
+                        Ref::new("ResetParameterGrammar").to_matchable(),
                     ])
                     .to_matchable(),
                     Ref::keyword("RESTRICT").optional().to_matchable(),
@@ -2203,22 +2263,7 @@ pub fn raw_dialect() -> Dialect {
                             .to_matchable(),
                         ])
                         .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("OWNER").to_matchable(),
-                            Ref::keyword("TO").to_matchable(),
-                            one_of(vec![
-                                one_of(vec![
-                                    Ref::new("ParameterNameSegment").to_matchable(),
-                                    Ref::new("QuotedIdentifierSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                                Ref::keyword("CURRENT_ROLE").to_matchable(),
-                                Ref::keyword("CURRENT_USER").to_matchable(),
-                                Ref::keyword("SESSION_USER").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
+                        Ref::new("OwnerToGrammar").to_matchable(),
                         Sequence::new(vec![
                             Ref::keyword("NO").optional().to_matchable(),
                             Ref::keyword("DEPENDS").to_matchable(),
@@ -2927,6 +2972,23 @@ pub fn raw_dialect() -> Dialect {
         ),
     );
 
+    let mut create_role_options = role_options();
+    create_role_options.extend(
+        ["IN ROLE", "IN GROUP", "ROLE", "ADMIN", "USER"].map(|words| {
+            Sequence::new(vec![
+                ansi::keywords(words),
+                Ref::new("RoleReferenceSegment").to_matchable(),
+            ])
+            .to_matchable()
+        }),
+    );
+    create_role_options.push(
+        Sequence::new(vec![
+            Ref::keyword("SYSID").to_matchable(),
+            Ref::new("NumericLiteralSegment").to_matchable(),
+        ])
+        .to_matchable(),
+    );
     postgres.replace_grammar(
         "CreateRoleStatementSegment",
         Sequence::new(vec![
@@ -2939,99 +3001,9 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("RoleReferenceSegment").to_matchable(),
             Sequence::new(vec![
                 Ref::keyword("WITH").optional().to_matchable(),
-                any_set_of(vec![
-                    one_of(vec![
-                        Ref::keyword("SUPERUSER").to_matchable(),
-                        Ref::keyword("NOSUPERUSER").to_matchable(),
-                    ])
+                any_set_of(create_role_options)
+                    .config(|this| this.optional())
                     .to_matchable(),
-                    one_of(vec![
-                        Ref::keyword("CREATEDB").to_matchable(),
-                        Ref::keyword("NOCREATEDB").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    one_of(vec![
-                        Ref::keyword("CREATEROLE").to_matchable(),
-                        Ref::keyword("NOCREATEROLE").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    one_of(vec![
-                        Ref::keyword("INHERIT").to_matchable(),
-                        Ref::keyword("NOINHERIT").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    one_of(vec![
-                        Ref::keyword("LOGIN").to_matchable(),
-                        Ref::keyword("NOLOGIN").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    one_of(vec![
-                        Ref::keyword("REPLICATION").to_matchable(),
-                        Ref::keyword("NOREPLICATION").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    one_of(vec![
-                        Ref::keyword("BYPASSRLS").to_matchable(),
-                        Ref::keyword("NOBYPASSRLS").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("CONNECTION").to_matchable(),
-                        Ref::keyword("LIMIT").to_matchable(),
-                        Ref::new("NumericLiteralSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("ENCRYPTED").optional().to_matchable(),
-                        Ref::keyword("PASSWORD").to_matchable(),
-                        one_of(vec![
-                            Ref::new("QuotedLiteralSegment").to_matchable(),
-                            Ref::keyword("NULL").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("VALID").to_matchable(),
-                        Ref::keyword("UNTIL").to_matchable(),
-                        Ref::new("QuotedLiteralSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("IN").to_matchable(),
-                        Ref::keyword("ROLE").to_matchable(),
-                        Ref::new("RoleReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("IN").to_matchable(),
-                        Ref::keyword("GROUP").to_matchable(),
-                        Ref::new("RoleReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("ROLE").to_matchable(),
-                        Ref::new("RoleReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("ADMIN").to_matchable(),
-                        Ref::new("RoleReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("USER").to_matchable(),
-                        Ref::new("RoleReferenceSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("SYSID").to_matchable(),
-                        Ref::new("NumericLiteralSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .config(|this| this.optional())
-                .to_matchable(),
             ])
             .config(|this| this.optional())
             .to_matchable(),
@@ -3060,66 +3032,7 @@ pub fn raw_dialect() -> Dialect {
                         ])
                         .to_matchable(),
                         Ref::keyword("WITH").optional().to_matchable(),
-                        any_set_of(vec![
-                            one_of(vec![
-                                Ref::keyword("SUPERUSER").to_matchable(),
-                                Ref::keyword("NOSUPERUSER").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("CREATEDB").to_matchable(),
-                                Ref::keyword("NOCREATEDB").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("CREATEROLE").to_matchable(),
-                                Ref::keyword("NOCREATEROLE").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("INHERIT").to_matchable(),
-                                Ref::keyword("NOINHERIT").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("LOGIN").to_matchable(),
-                                Ref::keyword("NOLOGIN").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("REPLICATION").to_matchable(),
-                                Ref::keyword("NOREPLICATION").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("BYPASSRLS").to_matchable(),
-                                Ref::keyword("NOBYPASSRLS").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("CONNECTION").to_matchable(),
-                                Ref::keyword("LIMIT").to_matchable(),
-                                Ref::new("NumericLiteralSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("ENCRYPTED").optional().to_matchable(),
-                                Ref::keyword("PASSWORD").to_matchable(),
-                                one_of(vec![
-                                    Ref::new("QuotedLiteralSegment").to_matchable(),
-                                    Ref::keyword("NULL").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("VALID").to_matchable(),
-                                Ref::keyword("UNTIL").to_matchable(),
-                                Ref::new("QuotedLiteralSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
+                        any_set_of(role_options()).to_matchable(),
                     ])
                     .to_matchable(),
                     // name only
@@ -3151,47 +3064,8 @@ pub fn raw_dialect() -> Dialect {
                         .config(|this| this.optional())
                         .to_matchable(),
                         one_of(vec![
-                            Sequence::new(vec![
-                                Ref::keyword("SET").to_matchable(),
-                                Ref::new("ParameterNameSegment").to_matchable(),
-                                one_of(vec![
-                                    Sequence::new(vec![
-                                        one_of(vec![
-                                            Ref::keyword("TO").to_matchable(),
-                                            Ref::new("EqualsSegment").to_matchable(),
-                                        ])
-                                        .to_matchable(),
-                                        one_of(vec![
-                                            Ref::keyword("DEFAULT").to_matchable(),
-                                            Delimited::new(vec![
-                                                Ref::new("LiteralGrammar").to_matchable(),
-                                                Ref::new("NakedIdentifierSegment").to_matchable(),
-                                                Ref::new("OnKeywordAsIdentifierSegment")
-                                                    .to_matchable(),
-                                            ])
-                                            .to_matchable(),
-                                        ])
-                                        .to_matchable(),
-                                    ])
-                                    .to_matchable(),
-                                    Sequence::new(vec![
-                                        Ref::keyword("FROM").to_matchable(),
-                                        Ref::keyword("CURRENT").to_matchable(),
-                                    ])
-                                    .to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("RESET").to_matchable(),
-                                one_of(vec![
-                                    Ref::new("ParameterNameSegment").to_matchable(),
-                                    Ref::keyword("ALL").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
+                            Ref::new("SetParameterGrammar").to_matchable(),
+                            Ref::new("ResetParameterGrammar").to_matchable(),
                         ])
                         .to_matchable(),
                     ])
@@ -3625,14 +3499,6 @@ pub fn raw_dialect() -> Dialect {
                 one_of(vec![
                     optionally_bracketed(vec![Ref::new("SelectableGrammar").to_matchable()])
                         .to_matchable(),
-                    optionally_bracketed(vec![
-                        Sequence::new(vec![
-                            Ref::keyword("TABLE").to_matchable(),
-                            Ref::new("TableReferenceSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
                     Ref::new("ValuesClauseSegment").to_matchable(),
                     optionally_bracketed(vec![
                         Sequence::new(vec![
@@ -4232,18 +4098,7 @@ pub fn raw_dialect() -> Dialect {
                         Ref::keyword("OF").to_matchable(),
                     ])
                     .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("OWNER").to_matchable(),
-                        Ref::keyword("TO").to_matchable(),
-                        one_of(vec![
-                            Ref::new("ParameterNameSegment").to_matchable(),
-                            Ref::keyword("CURRENT_ROLE").to_matchable(),
-                            Ref::keyword("CURRENT_USER").to_matchable(),
-                            Ref::keyword("SESSION_USER").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
+                    Ref::new("OwnerToGrammar").to_matchable(),
                     Sequence::new(vec![
                         Ref::keyword("REPLICA").to_matchable(),
                         Ref::keyword("IDENTITY").to_matchable(),
@@ -4926,14 +4781,6 @@ pub fn raw_dialect() -> Dialect {
                     one_of(vec![
                         optionally_bracketed(vec![Ref::new("SelectableGrammar").to_matchable()])
                             .to_matchable(),
-                        optionally_bracketed(vec![
-                            Sequence::new(vec![
-                                Ref::keyword("TABLE").to_matchable(),
-                                Ref::new("TableReferenceSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
                         Ref::new("ValuesClauseSegment").to_matchable(),
                         optionally_bracketed(vec![
                             Sequence::new(vec![
@@ -5591,43 +5438,8 @@ pub fn raw_dialect() -> Dialect {
                         Ref::new("TablespaceReferenceSegment").to_matchable(),
                     ])
                     .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("SET").to_matchable(),
-                        Ref::new("ParameterNameSegment").to_matchable(),
-                        one_of(vec![
-                            Sequence::new(vec![
-                                one_of(vec![
-                                    Ref::keyword("TO").to_matchable(),
-                                    Ref::new("EqualsSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                                one_of(vec![
-                                    Ref::keyword("DEFAULT").to_matchable(),
-                                    Ref::new("LiteralGrammar").to_matchable(),
-                                    Ref::new("NakedIdentifierSegment").to_matchable(),
-                                    Ref::new("QuotedIdentifierSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Sequence::new(vec![
-                                Ref::keyword("FROM").to_matchable(),
-                                Ref::keyword("CURRENT").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("RESET").to_matchable(),
-                        one_of(vec![
-                            Ref::keyword("ALL").to_matchable(),
-                            Ref::new("ParameterNameSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
+                    Ref::new("SetParameterGrammar").to_matchable(),
+                    Ref::new("ResetParameterGrammar").to_matchable(),
                 ])
                 .config(|this| this.optional())
                 .to_matchable(),
@@ -5637,6 +5449,28 @@ pub fn raw_dialect() -> Dialect {
         .to_matchable()
         .into(),
     )]);
+
+    for (segment, kind, name) in [
+        ("DropRoleStatementSegment", "ROLE", "RoleReferenceSegment"),
+        ("DropUserStatementSegment", "USER", "RoleReferenceSegment"),
+        (
+            "DropSchemaStatementSegment",
+            "SCHEMA",
+            "SchemaReferenceSegment",
+        ),
+    ] {
+        postgres.replace_grammar(
+            segment,
+            Sequence::new(vec![
+                Ref::keyword("DROP").to_matchable(),
+                Ref::keyword(kind).to_matchable(),
+                Ref::new("IfExistsGrammar").optional().to_matchable(),
+                Delimited::new(vec![Ref::new(name).to_matchable()]).to_matchable(),
+                Ref::new("DropBehaviorGrammar").optional().to_matchable(),
+            ])
+            .to_matchable(),
+        );
+    }
 
     postgres.replace_grammar(
         "DropDatabaseStatementSegment",
@@ -6593,6 +6427,14 @@ pub fn raw_dialect() -> Dialect {
                             ])
                             .to_matchable(),
                             Sequence::new(vec![
+                                Ref::keyword("TRANSFORM").to_matchable(),
+                                Ref::keyword("FOR").to_matchable(),
+                                Ref::new("DatatypeSegment").to_matchable(),
+                                Ref::keyword("LANGUAGE").to_matchable(),
+                                Ref::new("SingleIdentifierGrammar").to_matchable(),
+                            ])
+                            .to_matchable(),
+                            Sequence::new(vec![
                                 one_of(vec![
                                     Ref::keyword("AGGREGATE").to_matchable(),
                                     Ref::keyword("PROCEDURE").to_matchable(),
@@ -6740,7 +6582,14 @@ pub fn raw_dialect() -> Dialect {
                                             Ref::new("ParameterNameSegment").to_matchable(),
                                             Sequence::new(vec![
                                                 Ref::new("EqualsSegment").to_matchable(),
-                                                Ref::new("LiteralGrammar").to_matchable(),
+                                                one_of(vec![
+                                                    Ref::new("LiteralGrammar").to_matchable(),
+                                                    Ref::new("OnKeywordAsIdentifierSegment")
+                                                        .to_matchable(),
+                                                    Ref::new("NakedIdentifierSegment")
+                                                        .to_matchable(),
+                                                ])
+                                                .to_matchable(),
                                             ])
                                             .config(|this| this.optional())
                                             .to_matchable(),
@@ -7123,17 +6972,7 @@ pub fn raw_dialect() -> Dialect {
                 AnyNumberOf::new(vec![Ref::new("AlterSequenceOptionsSegment").to_matchable()])
                     .config(|this| this.optional())
                     .to_matchable(),
-                Sequence::new(vec![
-                    Ref::keyword("OWNER").to_matchable(),
-                    Ref::keyword("TO").to_matchable(),
-                    one_of(vec![
-                        Ref::new("ParameterNameSegment").to_matchable(),
-                        Ref::keyword("CURRENT_USER").to_matchable(),
-                        Ref::keyword("SESSION_USER").to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
+                Ref::new("OwnerToGrammar").to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("RENAME").to_matchable(),
                     Ref::keyword("TO").to_matchable(),
@@ -7305,17 +7144,10 @@ pub fn raw_dialect() -> Dialect {
     postgres.add([(
         "CreateOperatorStatementSegment".into(),
         NodeMatcher::new(SyntaxKind::CreateOperatorStatement, |_| {
-            let operator_symbols = |kind| {
-                AnyNumberOf::new(vec![
-                    RegexParser::new(r"^[+\-*/<>=~!@#%^&|`?]+$", kind).to_matchable(),
-                ])
-                .to_matchable()
-            };
-
             Sequence::new(vec![
                 Ref::keyword("CREATE").to_matchable(),
                 Ref::keyword("OPERATOR").to_matchable(),
-                operator_symbols(SyntaxKind::Commutator),
+                operator_symbols(SyntaxKind::Commutator).to_matchable(),
                 Bracketed::new(vec![
                     Delimited::new(vec![
                         Sequence::new(vec![
@@ -7331,13 +7163,17 @@ pub fn raw_dialect() -> Dialect {
                         Sequence::new(vec![
                             Ref::keyword("COMMUTATOR").to_matchable(),
                             Ref::new("EqualsSegment").to_matchable(),
-                            operator_symbols(SyntaxKind::Commutator),
+                            one_of(vec![
+                                operator_symbols(SyntaxKind::Commutator).to_matchable(),
+                                Ref::new("QuotedLiteralSegment").to_matchable(),
+                            ])
+                            .to_matchable(),
                         ])
                         .to_matchable(),
                         Sequence::new(vec![
                             Ref::keyword("NEGATOR").to_matchable(),
                             Ref::new("EqualsSegment").to_matchable(),
-                            operator_symbols(SyntaxKind::Negator),
+                            operator_symbols(SyntaxKind::Negator).to_matchable(),
                         ])
                         .to_matchable(),
                         Sequence::new(vec![
@@ -7459,6 +7295,657 @@ pub fn raw_dialect() -> Dialect {
             .into(),
         ),
     ]);
+
+    postgres.add([
+        (
+            // A named parameter such as `@id`, replaced before the query runs.
+            "AtParameterGrammar".into(),
+            NodeMatcher::new(SyntaxKind::PsqlVariable, |_| {
+                Sequence::new(vec![
+                    StringParser::new("@", SyntaxKind::PsqlVariableColon).to_matchable(),
+                    Ref::new("ParameterNameSegment").to_matchable(),
+                ])
+                .allow_gaps(false)
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            // The absolute value, as in `@t.a`. `@id` alone is a parameter. `@ -5` stays
+            // unparsable, because LT01 would join it into the operator `@-`.
+            "Tail_Recurse_Expression_A_Grammar".into(),
+            Sequence::new(vec![
+                Ref::new("AbsoluteValueOperatorSegment")
+                    .exclude(one_of(vec![
+                        Ref::new("AtParameterValueGrammar").to_matchable(),
+                        Sequence::new(vec![
+                            Ref::new("AbsoluteValueOperatorSegment").to_matchable(),
+                            Ref::new("SignedSegmentGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ]))
+                    .optional()
+                    .to_matchable(),
+                postgres.grammar("Tail_Recurse_Expression_A_Grammar"),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "AbsoluteValueOperatorSegment".into(),
+            StringParser::new("@", SyntaxKind::SignIndicator)
+                .to_matchable()
+                .into(),
+        ),
+        (
+            "AtParameterValueGrammar".into(),
+            Ref::new("AtParameterGrammar")
+                .exclude(Sequence::new(vec![
+                    Ref::new("AtParameterGrammar").to_matchable(),
+                    Ref::new("DotSegment").to_matchable(),
+                ]))
+                .to_matchable()
+                .into(),
+        ),
+        (
+            "ReferencePartGrammar".into(),
+            one_of(vec![
+                Ref::new("SingleIdentifierGrammar").to_matchable(),
+                Ref::new("PsqlVariableGrammar").to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "TransactionModesGrammar".into(),
+            Delimited::new(vec![ansi::any_keywords(&[
+                "ISOLATION LEVEL SERIALIZABLE",
+                "ISOLATION LEVEL REPEATABLE READ",
+                "ISOLATION LEVEL READ COMMITTED",
+                "ISOLATION LEVEL READ UNCOMMITTED",
+                "READ ONLY",
+                "READ WRITE",
+                "NOT DEFERRABLE",
+                "DEFERRABLE",
+            ])])
+            .config(|this| this.optional_delimiter = true)
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "SavepointStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::SavepointStatement, |_| {
+                one_of(vec![
+                    Sequence::new(vec![
+                        Ref::keyword("SAVEPOINT").to_matchable(),
+                        Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("RELEASE").to_matchable(),
+                        Ref::keyword("SAVEPOINT").optional().to_matchable(),
+                        Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("ROLLBACK").to_matchable(),
+                        one_of(vec![
+                            Ref::keyword("TRANSACTION").to_matchable(),
+                            Ref::keyword("WORK").to_matchable(),
+                        ])
+                        .config(|this| this.optional())
+                        .to_matchable(),
+                        Ref::keyword("TO").to_matchable(),
+                        Ref::keyword("SAVEPOINT").optional().to_matchable(),
+                        Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "CreateEventTriggerStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CreateEventTriggerStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("CREATE").to_matchable(),
+                    Ref::keyword("EVENT").to_matchable(),
+                    Ref::keyword("TRIGGER").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Ref::keyword("ON").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("WHEN").to_matchable(),
+                        Delimited::new(vec![
+                            Sequence::new(vec![
+                                Ref::keyword("TAG").to_matchable(),
+                                Ref::keyword("IN").to_matchable(),
+                                Bracketed::new(vec![
+                                    Delimited::new(vec![
+                                        Ref::new("QuotedLiteralSegment").to_matchable(),
+                                    ])
+                                    .to_matchable(),
+                                ])
+                                .to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .config(|this| this.delimiter(Ref::keyword("AND")))
+                        .to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                    Ref::keyword("EXECUTE").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("FUNCTION").to_matchable(),
+                        Ref::keyword("PROCEDURE").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Ref::new("FunctionNameSegment").to_matchable(),
+                    Bracketed::new(vec![
+                        Delimited::new(vec![Ref::new("LiteralGrammar").to_matchable()])
+                            .config(|this| this.optional())
+                            .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "AlterEventTriggerStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::AlterEventTriggerStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("ALTER").to_matchable(),
+                    Ref::keyword("EVENT").to_matchable(),
+                    Ref::keyword("TRIGGER").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("DISABLE").to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("ENABLE").to_matchable(),
+                            one_of(vec![
+                                Ref::keyword("REPLICA").to_matchable(),
+                                Ref::keyword("ALWAYS").to_matchable(),
+                            ])
+                            .config(|this| this.optional())
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Ref::new("OwnerToGrammar").to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("RENAME").to_matchable(),
+                            Ref::keyword("TO").to_matchable(),
+                            Ref::new("SingleIdentifierGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "DropEventTriggerStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::DropEventTriggerStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("DROP").to_matchable(),
+                    Ref::keyword("EVENT").to_matchable(),
+                    Ref::keyword("TRIGGER").to_matchable(),
+                    Ref::new("IfExistsGrammar").optional().to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Ref::new("DropBehaviorGrammar").optional().to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "CreateConversionStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CreateConversionStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("CREATE").to_matchable(),
+                    Ref::keyword("DEFAULT").optional().to_matchable(),
+                    Ref::keyword("CONVERSION").to_matchable(),
+                    Ref::new("ObjectReferenceSegment").to_matchable(),
+                    Ref::keyword("FOR").to_matchable(),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                    Ref::keyword("TO").to_matchable(),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                    Ref::keyword("FROM").to_matchable(),
+                    Ref::new("FunctionNameSegment").to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "CreateAccessMethodStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CreateAccessMethodStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("CREATE").to_matchable(),
+                    Ref::keyword("ACCESS").to_matchable(),
+                    Ref::keyword("METHOD").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Ref::keyword("TYPE").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("TABLE").to_matchable(),
+                        Ref::keyword("INDEX").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Ref::keyword("HANDLER").to_matchable(),
+                    Ref::new("ObjectReferenceSegment").to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "CreateOperatorClassStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CreateOperatorClassStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("CREATE").to_matchable(),
+                    Ref::keyword("OPERATOR").to_matchable(),
+                    Ref::keyword("CLASS").to_matchable(),
+                    Ref::new("ObjectReferenceSegment").to_matchable(),
+                    Ref::keyword("DEFAULT").optional().to_matchable(),
+                    Ref::keyword("FOR").to_matchable(),
+                    Ref::keyword("TYPE").to_matchable(),
+                    Ref::new("DatatypeSegment").to_matchable(),
+                    Ref::keyword("USING").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("FAMILY").to_matchable(),
+                        Ref::new("ObjectReferenceSegment").to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                    Ref::keyword("AS").to_matchable(),
+                    Ref::new("OperatorClassItemsGrammar").to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "CreateOperatorFamilyStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CreateOperatorFamilyStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("CREATE").to_matchable(),
+                    Ref::keyword("OPERATOR").to_matchable(),
+                    Ref::keyword("FAMILY").to_matchable(),
+                    Ref::new("ObjectReferenceSegment").to_matchable(),
+                    Ref::keyword("USING").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "AlterOperatorFamilyStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::AlterOperatorFamilyStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("ALTER").to_matchable(),
+                    Ref::keyword("OPERATOR").to_matchable(),
+                    Ref::keyword("FAMILY").to_matchable(),
+                    Ref::new("ObjectReferenceSegment").to_matchable(),
+                    Ref::keyword("USING").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    one_of(vec![
+                        Sequence::new(vec![
+                            Ref::keyword("ADD").to_matchable(),
+                            Ref::new("OperatorClassItemsGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("DROP").to_matchable(),
+                            Delimited::new(vec![
+                                Sequence::new(vec![
+                                    one_of(vec![
+                                        Ref::keyword("OPERATOR").to_matchable(),
+                                        Ref::keyword("FUNCTION").to_matchable(),
+                                    ])
+                                    .to_matchable(),
+                                    Ref::new("NumericLiteralSegment").to_matchable(),
+                                    bracketed_datatypes().to_matchable(),
+                                ])
+                                .to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("RENAME").to_matchable(),
+                            Ref::keyword("TO").to_matchable(),
+                            Ref::new("SingleIdentifierGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Ref::new("OwnerToGrammar").to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("SET").to_matchable(),
+                            Ref::keyword("SCHEMA").to_matchable(),
+                            Ref::new("SchemaReferenceSegment").to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "CreateTransformStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CreateTransformStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("CREATE").to_matchable(),
+                    Ref::new("OrReplaceGrammar").optional().to_matchable(),
+                    Ref::keyword("TRANSFORM").to_matchable(),
+                    Ref::keyword("FOR").to_matchable(),
+                    Ref::new("DatatypeSegment").to_matchable(),
+                    Ref::keyword("LANGUAGE").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Bracketed::new(vec![
+                        Delimited::new(vec![
+                            Sequence::new(vec![
+                                one_of(vec![
+                                    Ref::keyword("FROM").to_matchable(),
+                                    Ref::keyword("TO").to_matchable(),
+                                ])
+                                .to_matchable(),
+                                Ref::keyword("SQL").to_matchable(),
+                                Ref::keyword("WITH").to_matchable(),
+                                Ref::keyword("FUNCTION").to_matchable(),
+                                Ref::new("FunctionNameSegment").to_matchable(),
+                                bracketed_datatypes().to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "OperatorClassItemsGrammar".into(),
+            Delimited::new(vec![
+                Sequence::new(vec![
+                    Ref::keyword("OPERATOR").to_matchable(),
+                    Ref::new("NumericLiteralSegment").to_matchable(),
+                    Ref::new("OperatorSymbolGrammar").to_matchable(),
+                    bracketed_datatypes()
+                        .config(|this| this.optional())
+                        .to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("FOR").to_matchable(),
+                        one_of(vec![
+                            Ref::keyword("SEARCH").to_matchable(),
+                            Sequence::new(vec![
+                                Ref::keyword("ORDER").to_matchable(),
+                                Ref::keyword("BY").to_matchable(),
+                                Ref::new("ObjectReferenceSegment").to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("FUNCTION").to_matchable(),
+                    Ref::new("NumericLiteralSegment").to_matchable(),
+                    bracketed_datatypes()
+                        .config(|this| this.optional())
+                        .to_matchable(),
+                    Ref::new("FunctionNameSegment").to_matchable(),
+                    Bracketed::new(vec![
+                        Delimited::new(vec![Ref::new("DatatypeSegment").to_matchable()])
+                            .config(|this| this.optional())
+                            .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("STORAGE").to_matchable(),
+                    Ref::new("DatatypeSegment").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "OperatorSymbolGrammar".into(),
+            NodeMatcher::new(SyntaxKind::BinaryOperator, |_| {
+                operator_symbols(SyntaxKind::BinaryOperator)
+                    .config(|this| {
+                        this.min_times(1);
+                        this.disallow_gaps();
+                    })
+                    .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "CreateRuleStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CreateRuleStatement, |_| {
+                let command = || {
+                    one_of(vec![
+                        Ref::new("SelectableGrammar").to_matchable(),
+                        Ref::new("InsertStatementSegment").to_matchable(),
+                        Ref::new("UpdateStatementSegment").to_matchable(),
+                        Ref::new("DeleteStatementSegment").to_matchable(),
+                        Ref::new("NotifyStatementSegment").to_matchable(),
+                    ])
+                    .to_matchable()
+                };
+
+                Sequence::new(vec![
+                    Ref::keyword("CREATE").to_matchable(),
+                    Ref::new("OrReplaceGrammar").optional().to_matchable(),
+                    Ref::keyword("RULE").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Ref::keyword("AS").to_matchable(),
+                    Ref::keyword("ON").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("SELECT").to_matchable(),
+                        Ref::keyword("INSERT").to_matchable(),
+                        Ref::keyword("UPDATE").to_matchable(),
+                        Ref::keyword("DELETE").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Ref::keyword("TO").to_matchable(),
+                    Ref::new("TableReferenceSegment").to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("WHERE").to_matchable(),
+                        Ref::new("ExpressionSegment").to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                    Ref::keyword("DO").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("ALSO").to_matchable(),
+                        Ref::keyword("INSTEAD").to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("NOTHING").to_matchable(),
+                        command(),
+                        Bracketed::new(vec![
+                            Delimited::new(vec![command()])
+                                .config(|this| {
+                                    this.delimiter(Ref::new("SemicolonSegment"));
+                                    this.allow_trailing();
+                                })
+                                .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "AlterRuleStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::AlterRuleStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("ALTER").to_matchable(),
+                    Ref::keyword("RULE").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Ref::keyword("ON").to_matchable(),
+                    Ref::new("TableReferenceSegment").to_matchable(),
+                    Ref::keyword("RENAME").to_matchable(),
+                    Ref::keyword("TO").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "DropRuleStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::DropRuleStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("DROP").to_matchable(),
+                    Ref::keyword("RULE").to_matchable(),
+                    Ref::new("IfExistsGrammar").optional().to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Ref::keyword("ON").to_matchable(),
+                    Ref::new("TableReferenceSegment").to_matchable(),
+                    Ref::new("DropBehaviorGrammar").optional().to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "AlterLanguageStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::AlterLanguageStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("ALTER").to_matchable(),
+                    Ref::keyword("PROCEDURAL").optional().to_matchable(),
+                    Ref::keyword("LANGUAGE").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    one_of(vec![
+                        Sequence::new(vec![
+                            Ref::keyword("RENAME").to_matchable(),
+                            Ref::keyword("TO").to_matchable(),
+                            Ref::new("SingleIdentifierGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Ref::new("OwnerToGrammar").to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "CreateLanguageStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CreateLanguageStatement, |_| {
+                let function = |keyword| {
+                    Sequence::new(vec![
+                        Ref::keyword(keyword).to_matchable(),
+                        Ref::new("ObjectReferenceSegment").to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable()
+                };
+
+                Sequence::new(vec![
+                    Ref::keyword("CREATE").to_matchable(),
+                    Ref::new("OrReplaceGrammar").optional().to_matchable(),
+                    Ref::keyword("TRUSTED").optional().to_matchable(),
+                    Ref::keyword("PROCEDURAL").optional().to_matchable(),
+                    Ref::keyword("LANGUAGE").to_matchable(),
+                    one_of(vec![
+                        Ref::new("SingleIdentifierGrammar").to_matchable(),
+                        Ref::new("QuotedLiteralSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    function("HANDLER"),
+                    function("INLINE"),
+                    function("VALIDATOR"),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
+    ]);
+
+    for name in ["ObjectReferenceSegment", "DatabaseReferenceSegment"] {
+        postgres.replace_grammar(
+            name,
+            ansi::dotted_reference(Ref::new("ReferencePartGrammar").to_matchable()),
+        );
+    }
+    postgres.replace_grammar(
+        "RoleReferenceSegment",
+        Ref::new("ReferencePartGrammar").to_matchable(),
+    );
+
+    postgres.replace_grammar(
+        "TransactionStatementSegment",
+        Sequence::new(vec![
+            one_of(vec![
+                Ref::keyword("START").to_matchable(),
+                Ref::keyword("BEGIN").to_matchable(),
+                Ref::keyword("COMMIT").to_matchable(),
+                Ref::keyword("ROLLBACK").to_matchable(),
+                Ref::keyword("ABORT").to_matchable(),
+                Ref::keyword("END").to_matchable(),
+            ])
+            .to_matchable(),
+            one_of(vec![
+                Ref::keyword("TRANSACTION").to_matchable(),
+                Ref::keyword("WORK").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+            Ref::new("TransactionModesGrammar")
+                .optional()
+                .to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("AND").to_matchable(),
+                Ref::keyword("NO").optional().to_matchable(),
+                Ref::keyword("CHAIN").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
 
     postgres.replace_grammar("StatementSegment", statement_segment());
 
@@ -7683,6 +8170,26 @@ pub fn raw_dialect() -> Dialect {
         .to_matchable(),
     );
 
+    postgres.replace_grammar("SelectClauseElementSegment", select_clause_element());
+
+    // After `AS` a column can have any keyword as its name: `SELECT a AS order`.
+    postgres.add([(
+        "KeywordAliasSegment".into(),
+        NodeMatcher::new(SyntaxKind::AliasExpression, |_| {
+            Sequence::new(vec![
+                MetaSegment::indent().to_matchable(),
+                Ref::new("AsAliasOperatorSegment").to_matchable(),
+                RegexParser::new("[A-Z_][A-Z0-9_]*", SyntaxKind::NakedIdentifier)
+                    .anti_template("^(FROM|INTO)$")
+                    .to_matchable(),
+                MetaSegment::dedent().to_matchable(),
+            ])
+            .to_matchable()
+        })
+        .to_matchable()
+        .into(),
+    )]);
+
     postgres.add([(
         "AsAliasExpressionSegment".into(),
         NodeMatcher::new(SyntaxKind::AliasExpression, |_| {
@@ -7889,27 +8396,7 @@ pub fn raw_dialect() -> Dialect {
             ])
             .config(|this| this.optional())
             .to_matchable(),
-            Sequence::new(vec![
-                Ref::keyword("RETURNING").to_matchable(),
-                MetaSegment::indent().to_matchable(),
-                one_of(vec![
-                    Ref::new("StarSegment").to_matchable(),
-                    Delimited::new(vec![
-                        Sequence::new(vec![
-                            Ref::new("ExpressionSegment").to_matchable(),
-                            Ref::new("AsAliasExpressionSegment")
-                                .optional()
-                                .to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
-                MetaSegment::dedent().to_matchable(),
-            ])
-            .config(|this| this.optional())
-            .to_matchable(),
+            returning_clause("AsAliasExpressionSegment"),
         ])
         .to_matchable(),
     );
@@ -7919,27 +8406,7 @@ pub fn raw_dialect() -> Dialect {
         .match_grammar(&postgres)
         .unwrap()
         .copy(
-            Some(vec![
-                Sequence::new(vec![
-                    Ref::keyword("RETURNING").to_matchable(),
-                    MetaSegment::indent().to_matchable(),
-                    one_of(vec![
-                        Ref::new("StarSegment").to_matchable(),
-                        Delimited::new(vec![
-                            Sequence::new(vec![
-                                Ref::new("ExpressionSegment").to_matchable(),
-                                Ref::new("AliasExpressionSegment").optional().to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                    MetaSegment::dedent().to_matchable(),
-                ])
-                .config(|this| this.optional())
-                .to_matchable(),
-            ]),
+            Some(vec![returning_clause("AliasExpressionSegment")]),
             None,
             None,
             None,
@@ -8080,23 +8547,8 @@ pub fn raw_dialect() -> Dialect {
                     .to_matchable(),
                     one_of(vec![
                         Sequence::new(vec![
-                            Ref::new("ParameterNameSegment").to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("TO").to_matchable(),
-                                Ref::new("EqualsSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("DEFAULT").to_matchable(),
-                                Delimited::new(vec![
-                                    Ref::new("LiteralGrammar").to_matchable(),
-                                    Ref::new("NakedIdentifierSegment").to_matchable(),
-                                    Ref::new("QuotedIdentifierSegment").to_matchable(),
-                                    Ref::new("OnKeywordAsIdentifierSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
+                            Ref::new("QualifiedParameterNameGrammar").to_matchable(),
+                            Ref::new("ParameterValueGrammar").to_matchable(),
                         ])
                         .to_matchable(),
                         Sequence::new(vec![
@@ -8116,10 +8568,31 @@ pub fn raw_dialect() -> Dialect {
                         ])
                         .to_matchable(),
                         Sequence::new(vec![
+                            Ref::keyword("TRANSACTION").to_matchable(),
+                            one_of(vec![
+                                Ref::new("TransactionModesGrammar").to_matchable(),
+                                Sequence::new(vec![
+                                    Ref::keyword("SNAPSHOT").to_matchable(),
+                                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                                ])
+                                .to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("CHARACTERISTICS").to_matchable(),
+                            Ref::keyword("AS").to_matchable(),
+                            Ref::keyword("TRANSACTION").to_matchable(),
+                            Ref::new("TransactionModesGrammar").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Sequence::new(vec![
                             Ref::keyword("ROLE").to_matchable(),
                             one_of(vec![
                                 Ref::keyword("NONE").to_matchable(),
                                 Ref::new("RoleReferenceSegment").to_matchable(),
+                                Ref::new("QuotedLiteralSegment").to_matchable(),
                             ])
                             .to_matchable(),
                         ])
@@ -8141,34 +8614,11 @@ pub fn raw_dialect() -> Dialect {
                     one_of(vec![
                         Sequence::new(vec![
                             Ref::keyword("SET").to_matchable(),
-                            Ref::new("ParameterNameSegment").to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("TO").to_matchable(),
-                                Ref::new("EqualsSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("DEFAULT").to_matchable(),
-                                Delimited::new(vec![
-                                    Ref::new("LiteralGrammar").to_matchable(),
-                                    Ref::new("NakedIdentifierSegment").to_matchable(),
-                                    Ref::new("QuotedIdentifierSegment").to_matchable(),
-                                    Ref::new("OnKeywordAsIdentifierSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
+                            Ref::new("QualifiedParameterNameGrammar").to_matchable(),
+                            Ref::new("ParameterValueGrammar").to_matchable(),
                         ])
                         .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("RESET").to_matchable(),
-                            one_of(vec![
-                                Ref::keyword("ALL").to_matchable(),
-                                Ref::new("ParameterNameSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
+                        Ref::new("ResetParameterGrammar").to_matchable(),
                     ])
                     .to_matchable(),
                 ])
@@ -8482,7 +8932,12 @@ pub fn raw_dialect() -> Dialect {
                     one_of(vec![
                         Ref::keyword("ALL").to_matchable(),
                         Ref::keyword("ROLE").to_matchable(),
-                        Ref::new("ParameterNameSegment").to_matchable(),
+                        Sequence::new(vec![
+                            Ref::keyword("TIME").to_matchable(),
+                            Ref::keyword("ZONE").to_matchable(),
+                        ])
+                        .to_matchable(),
+                        Ref::new("QualifiedParameterNameGrammar").to_matchable(),
                     ])
                     .to_matchable(),
                 ])
@@ -9211,25 +9666,7 @@ pub fn raw_dialect() -> Dialect {
             ])
             .config(|this| this.optional())
             .to_matchable(),
-            Sequence::new(vec![
-                Ref::keyword("RETURNING").to_matchable(),
-                MetaSegment::indent().to_matchable(),
-                one_of(vec![
-                    Ref::new("StarSegment").to_matchable(),
-                    Delimited::new(vec![
-                        Sequence::new(vec![
-                            Ref::new("ExpressionSegment").to_matchable(),
-                            Ref::new("AliasExpressionSegment").optional().to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
-                MetaSegment::dedent().to_matchable(),
-            ])
-            .config(|this| this.optional())
-            .to_matchable(),
+            returning_clause("AliasExpressionSegment"),
         ])
         .to_matchable(),
     );
@@ -9329,25 +9766,7 @@ pub fn raw_dialect() -> Dialect {
                     ])
                     .config(|this| this.optional())
                     .to_matchable(),
-                    Sequence::new(vec![
-                        Ref::keyword("RETURNING").to_matchable(),
-                        MetaSegment::indent().to_matchable(),
-                        one_of(vec![
-                            Ref::new("StarSegment").to_matchable(),
-                            Delimited::new(vec![
-                                Sequence::new(vec![
-                                    Ref::new("ExpressionSegment").to_matchable(),
-                                    Ref::new("AliasExpressionSegment").optional().to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
-                        MetaSegment::dedent().to_matchable(),
-                    ])
-                    .config(|this| this.optional())
-                    .to_matchable(),
+                    returning_clause("AliasExpressionSegment"),
                 ])
                 .to_matchable()
             })
@@ -9721,6 +10140,15 @@ pub fn raw_dialect() -> Dialect {
                     Ref::new("DatatypeSegment").to_matchable(),
                 ])
                 .to_matchable(),
+                // Substring-like function: `substring(a FROM 2 FOR length(a))`
+                Sequence::new(vec![
+                    Ref::new("ExpressionSegment").to_matchable(),
+                    Ref::keyword("FROM").to_matchable(),
+                    Ref::new("ExpressionSegment").to_matchable(),
+                    Ref::keyword("FOR").to_matchable(),
+                    Ref::new("ExpressionSegment").to_matchable(),
+                ])
+                .to_matchable(),
             ]),
             None,
             Some(previous_position_function_contents.clone()),
@@ -9747,7 +10175,42 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("ValuesClauseSegment").to_matchable(),
             Ref::new("BareFunctionSegment").to_matchable(),
             Sequence::new(vec![
-                Ref::new("FunctionSegment").to_matchable(),
+                one_of(vec![
+                    Ref::new("FunctionSegment").to_matchable(),
+                    Sequence::new(vec![
+                        Ref::keyword("ROWS").to_matchable(),
+                        Ref::keyword("FROM").to_matchable(),
+                        Bracketed::new(vec![
+                            Delimited::new(vec![
+                                Sequence::new(vec![
+                                    Ref::new("FunctionSegment").to_matchable(),
+                                    Sequence::new(vec![
+                                        Ref::keyword("AS").to_matchable(),
+                                        Bracketed::new(vec![
+                                            Delimited::new(vec![
+                                                Sequence::new(vec![
+                                                    Ref::new("SingleIdentifierGrammar")
+                                                        .to_matchable(),
+                                                    Ref::new("DatatypeSegment").to_matchable(),
+                                                ])
+                                                .to_matchable(),
+                                            ])
+                                            .to_matchable(),
+                                        ])
+                                        .to_matchable(),
+                                    ])
+                                    .config(|this| this.optional())
+                                    .to_matchable(),
+                                ])
+                                .to_matchable(),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
+                .to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("WITH").to_matchable(),
                     Ref::keyword("ORDINALITY").to_matchable(),
@@ -10120,22 +10583,7 @@ pub fn raw_dialect() -> Dialect {
                 Ref::new("IfExistsGrammar").optional().to_matchable(),
                 Ref::new("StatisticsReferenceSegment").to_matchable(),
                 one_of(vec![
-                    Sequence::new(vec![
-                        Ref::keyword("OWNER").to_matchable(),
-                        Ref::keyword("TO").to_matchable(),
-                        one_of(vec![
-                            one_of(vec![
-                                Ref::new("ParameterNameSegment").to_matchable(),
-                                Ref::new("QuotedIdentifierSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Ref::keyword("CURRENT_ROLE").to_matchable(),
-                            Ref::keyword("CURRENT_USER").to_matchable(),
-                            Ref::keyword("SESSION_USER").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
+                    Ref::new("OwnerToGrammar").to_matchable(),
                     Sequence::new(vec![
                         Ref::keyword("RENAME").to_matchable(),
                         Ref::keyword("TO").to_matchable(),
@@ -10522,14 +10970,11 @@ pub fn raw_dialect() -> Dialect {
                 Sequence::new(vec![
                     Ref::keyword("PREPARE").to_matchable(),
                     Ref::new("ObjectReferenceSegment").to_matchable(),
-                    Bracketed::new(vec![
-                        Delimited::new(vec![Ref::new("DatatypeSegment").to_matchable()])
-                            .to_matchable(),
-                    ])
-                    .config(|this| {
-                        this.optional();
-                    })
-                    .to_matchable(),
+                    bracketed_datatypes()
+                        .config(|this| {
+                            this.optional();
+                        })
+                        .to_matchable(),
                     Ref::keyword("AS").to_matchable(),
                     one_of(vec![
                         Ref::new("SelectableGrammar").to_matchable(),
@@ -10662,6 +11107,21 @@ pub fn statement_segment() -> Matchable {
     ansi::statement_segment().copy(
         Some(vec![
             Ref::new("CreateStatisticsStatementSegment").to_matchable(),
+            Ref::new("CreateLanguageStatementSegment").to_matchable(),
+            Ref::new("AlterLanguageStatementSegment").to_matchable(),
+            Ref::new("CreateRuleStatementSegment").to_matchable(),
+            Ref::new("AlterRuleStatementSegment").to_matchable(),
+            Ref::new("DropRuleStatementSegment").to_matchable(),
+            Ref::new("CreateConversionStatementSegment").to_matchable(),
+            Ref::new("CreateEventTriggerStatementSegment").to_matchable(),
+            Ref::new("AlterEventTriggerStatementSegment").to_matchable(),
+            Ref::new("DropEventTriggerStatementSegment").to_matchable(),
+            Ref::new("CreateAccessMethodStatementSegment").to_matchable(),
+            Ref::new("CreateOperatorClassStatementSegment").to_matchable(),
+            Ref::new("CreateOperatorFamilyStatementSegment").to_matchable(),
+            Ref::new("AlterOperatorFamilyStatementSegment").to_matchable(),
+            Ref::new("CreateTransformStatementSegment").to_matchable(),
+            Ref::new("SavepointStatementSegment").to_matchable(),
             Ref::new("AlterStatisticsStatementSegment").to_matchable(),
             Ref::new("DropStatisticsStatementSegment").to_matchable(),
             Ref::new("AlterDefaultPrivilegesStatementSegment").to_matchable(),
@@ -10750,4 +11210,94 @@ pub fn statement_segment() -> Matchable {
         vec![],
         false,
     )
+}
+
+fn select_clause_element() -> Matchable {
+    one_of(vec![
+        Ref::new("WildcardExpressionSegment").to_matchable(),
+        Sequence::new(vec![
+            Ref::new("BaseExpressionElementGrammar").to_matchable(),
+            one_of(vec![
+                Ref::new("AliasExpressionSegment").to_matchable(),
+                Ref::new("KeywordAliasSegment").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    ])
+    .to_matchable()
+}
+
+/// The role options that `CREATE ROLE` and `ALTER ROLE` share.
+fn role_options() -> Vec<Matchable> {
+    let switches = [
+        ("SUPERUSER", "NOSUPERUSER"),
+        ("CREATEDB", "NOCREATEDB"),
+        ("CREATEROLE", "NOCREATEROLE"),
+        // Gone since PostgreSQL 9.6.
+        ("CREATEUSER", "NOCREATEUSER"),
+        ("INHERIT", "NOINHERIT"),
+        ("LOGIN", "NOLOGIN"),
+        ("REPLICATION", "NOREPLICATION"),
+        ("BYPASSRLS", "NOBYPASSRLS"),
+    ]
+    .map(|(on, off)| {
+        one_of(vec![
+            Ref::keyword(on).to_matchable(),
+            Ref::keyword(off).to_matchable(),
+        ])
+        .to_matchable()
+    });
+    let mut options = Vec::from(switches);
+    options.extend([
+        Sequence::new(vec![
+            Ref::keyword("CONNECTION").to_matchable(),
+            Ref::keyword("LIMIT").to_matchable(),
+            Ref::new("NumericLiteralSegment").to_matchable(),
+        ])
+        .to_matchable(),
+        Sequence::new(vec![
+            Ref::keyword("ENCRYPTED").optional().to_matchable(),
+            Ref::keyword("PASSWORD").to_matchable(),
+            one_of(vec![
+                Ref::new("QuotedLiteralSegment").to_matchable(),
+                Ref::new("PsqlVariableGrammar").to_matchable(),
+                Ref::keyword("NULL").to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+        Sequence::new(vec![
+            Ref::keyword("VALID").to_matchable(),
+            Ref::keyword("UNTIL").to_matchable(),
+            Ref::new("QuotedLiteralSegment").to_matchable(),
+        ])
+        .to_matchable(),
+    ]);
+    options
+}
+
+/// `RETURNING {* | expression [alias], ...}`, with the segment that matches the alias.
+fn returning_clause(alias: &'static str) -> Matchable {
+    Sequence::new(vec![
+        Ref::keyword("RETURNING").to_matchable(),
+        MetaSegment::indent().to_matchable(),
+        one_of(vec![
+            Ref::new("StarSegment").to_matchable(),
+            Delimited::new(vec![
+                Ref::new("WildcardExpressionSegment").to_matchable(),
+                Sequence::new(vec![
+                    Ref::new("ExpressionSegment").to_matchable(),
+                    Ref::new(alias).optional().to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+        MetaSegment::dedent().to_matchable(),
+    ])
+    .config(|this| this.optional())
+    .to_matchable()
 }

@@ -2,6 +2,7 @@ use crate::commands::FixArgs;
 use crate::commands::Format;
 use crate::linter;
 use sqruff_lib::core::config::FluffConfig;
+use sqruff_lib::core::linter::encoding::Encoding;
 use std::collections::HashSet;
 use std::io::{self, Write};
 use std::path::Path;
@@ -83,9 +84,11 @@ pub(crate) fn run_fix(
                     continue;
                 }
             };
-            let fixed = std::str::from_utf8(&original)
-                .ok()
-                .and_then(|original| file.fix_original(original));
+            let encoding = Encoding::detect(&original);
+            let fixed = encoding
+                .decode(&original)
+                .and_then(|original| file.fix_original(&original))
+                .map(|fixed| encoding.encode(fixed));
             let Some(fixed) = fixed else {
                 eprintln!("{path} changed after it was linted, so it was not fixed.");
                 any_not_fixed = true;
@@ -322,6 +325,26 @@ mod tests {
             std::fs::read_to_string(&path).unwrap(),
             "select a, b, c from t;\n"
         );
+    }
+
+    #[test]
+    fn run_fix_keeps_utf16_encoding() {
+        for encoding in [Encoding::Utf16Le, Encoding::Utf16Be] {
+            let input = encoding.encode("\u{feff}select 'é' ,a from t;\r\n");
+            let (code, fixed) = fix_bytes(&input, "rules = LT01");
+
+            assert_eq!(code, 0);
+            assert_eq!(fixed, encoding.encode("\u{feff}select 'é', a from t;\r\n"));
+        }
+    }
+
+    #[test]
+    fn run_fix_leaves_file_that_is_not_utf16() {
+        let input = b"\xFF\xFEa\0,\0b\0\x3D\xD8";
+        let (code, fixed) = fix_bytes(input, "rules = LT01");
+
+        assert_eq!(code, 1);
+        assert_eq!(fixed, input);
     }
 
     #[test]

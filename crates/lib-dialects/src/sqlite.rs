@@ -36,10 +36,13 @@ pub fn raw_dialect() -> Dialect {
     let sqlite_dialect = super::ansi::raw_dialect();
     let mut sqlite_dialect = sqlite_dialect;
     sqlite_dialect.name = DialectKind::Sqlite;
+    sqlite_dialect.client_command = Some(super::ansi::dot_command);
 
     // SQLite permits an unterminated C-style comment at the end of input.
     // Keep ANSI's nested-comment handling while accepting EOF as a terminator.
     sqlite_dialect.patch_lexer_matchers(vec![
+        // A backslash is a plain character in a string: `'\'` is complete.
+        Matcher::regex("single_quote", r"'([^']|'')*'", SyntaxKind::SingleQuote),
         Matcher::native(
             "block_comment",
             sqlite_block_comment,
@@ -877,6 +880,14 @@ pub fn raw_dialect() -> Dialect {
         .into(),
     )]);
 
+    sqlite_dialect.add([(
+        // A column can be named `left`, an alias can't.
+        "LeftAsColumnNameSegment".into(),
+        StringParser::new("LEFT", SyntaxKind::NakedIdentifier)
+            .to_matchable()
+            .into(),
+    )]);
+
     let base_column_reference =
         Delimited::new(vec![Ref::new("SingleIdentifierGrammar").to_matchable()])
             .config(|this| this.delimiter(Ref::new("ObjectReferenceDelimiterGrammar")))
@@ -885,9 +896,102 @@ pub fn raw_dialect() -> Dialect {
         "ColumnReferenceSegment",
         one_of(vec![
             base_column_reference.clone(),
+            Ref::new("LeftAsColumnNameSegment").to_matchable(),
             Ref::new("FunctionSegment").to_matchable(),
             Ref::new("BareFunctionSegment").to_matchable(),
             Ref::new("LiteralGrammar").to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
+    // `IN` also takes the name of a table: `a IN chosen`.
+    sqlite_dialect.replace_grammar(
+        "InOperatorGrammar",
+        one_of(vec![
+            sqlite_dialect.grammar("InOperatorGrammar"),
+            Sequence::new(vec![
+                Ref::keyword("NOT").optional().to_matchable(),
+                Ref::keyword("IN").to_matchable(),
+                Ref::new("TableReferenceSegment").to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+    sqlite_dialect.replace_grammar(
+        "ExplainStatementSegment",
+        Sequence::new(vec![
+            Ref::keyword("EXPLAIN").to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("QUERY").to_matchable(),
+                Ref::keyword("PLAN").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
+            super::ansi::explainable_stmt().to_matchable(),
+        ])
+        .to_matchable(),
+    );
+    sqlite_dialect.replace_grammar(
+        "CollateGrammar",
+        Sequence::new(vec![
+            Ref::keyword("COLLATE").to_matchable(),
+            Ref::new("CollationReferenceSegment").to_matchable(),
+        ])
+        .to_matchable(),
+    );
+    sqlite_dialect.replace_grammar(
+        "PostTableExpressionGrammar",
+        one_of(vec![
+            Sequence::new(vec![
+                Ref::keyword("INDEXED").to_matchable(),
+                Ref::keyword("BY").to_matchable(),
+                Ref::new("IndexReferenceSegment").to_matchable(),
+            ])
+            .to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("NOT").to_matchable(),
+                Ref::keyword("INDEXED").to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+    // SQLite accepts any name after MATCH and ignores it.
+    sqlite_dialect.replace_grammar(
+        "ReferenceMatchGrammar",
+        Sequence::new(vec![
+            Ref::keyword("MATCH").to_matchable(),
+            one_of(vec![
+                Ref::keyword("FULL").to_matchable(),
+                Ref::new("SingleIdentifierGrammar").to_matchable(),
+            ])
+            .to_matchable(),
+        ])
+        .to_matchable(),
+    );
+    sqlite_dialect.replace_grammar(
+        "ReferenceDefinitionGrammar",
+        Sequence::new(vec![
+            Ref::keyword("REFERENCES").to_matchable(),
+            Ref::new("TableReferenceSegment").to_matchable(),
+            Ref::new("ReferencedColumnListGrammar")
+                .optional()
+                .to_matchable(),
+            AnyNumberOf::new(vec![
+                Ref::new("ReferenceMatchGrammar").to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("ON").to_matchable(),
+                    one_of(vec![
+                        Ref::keyword("DELETE").to_matchable(),
+                        Ref::keyword("UPDATE").to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Ref::new("ReferentialActionGrammar").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
         ])
         .to_matchable(),
     );
@@ -1016,7 +1120,13 @@ pub fn raw_dialect() -> Dialect {
     sqlite_dialect.replace_grammar(
         "ColumnDefinitionSegment",
         Sequence::new(vec![
-            Ref::new("SingleIdentifierGrammar").to_matchable(),
+            one_of(vec![
+                Ref::new("SingleIdentifierGrammar").to_matchable(),
+                // Unlike standard SQL, SQLite takes a table or column name in single quotes.
+                Ref::new("SingleQuotedIdentifierSegment").to_matchable(),
+                Ref::new("LeftAsColumnNameSegment").to_matchable(),
+            ])
+            .to_matchable(),
             Sequence::new(vec![
                 Ref::new("ColumnDatatypeSegment")
                     .exclude(Ref::new("ColumnConstraintSegment"))
@@ -1081,6 +1191,7 @@ pub fn raw_dialect() -> Dialect {
                 Sequence::new(vec![
                     one_of(vec![
                         Ref::new("SingleIdentifierGrammar").to_matchable(),
+                        // Takes a `COLLATE name` too.
                         Ref::new("ExpressionSegment").to_matchable(),
                     ])
                     .to_matchable(),
@@ -1227,6 +1338,8 @@ pub fn raw_dialect() -> Dialect {
                     Ref::new("FromClauseSegment").to_matchable(),
                     Ref::new("WhereClauseSegment").optional().to_matchable(),
                     Ref::new("ReturningClauseSegment").optional().to_matchable(),
+                    Ref::new("OrderByClauseSegment").optional().to_matchable(),
+                    Ref::new("LimitClauseSegment").optional().to_matchable(),
                 ])
                 .to_matchable()
             })
@@ -1272,6 +1385,7 @@ pub fn raw_dialect() -> Dialect {
         Sequence::new(vec![
             one_of(vec![
                 Ref::new("SingleIdentifierGrammar").to_matchable(),
+                Ref::new("LeftAsColumnNameSegment").to_matchable(),
                 Ref::new("BracketedColumnReferenceListGrammar").to_matchable(),
             ])
             .to_matchable(),
@@ -1317,11 +1431,7 @@ pub fn raw_dialect() -> Dialect {
                 Ref::new("AutoIncrementGrammar").to_matchable(),
                 Ref::new("ReferenceDefinitionGrammar").to_matchable(),
                 Ref::new("CommentClauseSegment").to_matchable(),
-                Sequence::new(vec![
-                    Ref::keyword("COLLATE").to_matchable(),
-                    Ref::new("CollationReferenceSegment").to_matchable(),
-                ])
-                .to_matchable(),
+                Ref::new("CollateGrammar").to_matchable(),
                 Sequence::new(vec![
                     Sequence::new(vec![
                         Ref::keyword("GENERATED").to_matchable(),
@@ -1454,28 +1564,82 @@ pub fn raw_dialect() -> Dialect {
     );
 
     sqlite_dialect.replace_grammar(
-        "TransactionStatementSegment",
+        "CreateTableStatementSegment",
         Sequence::new(vec![
+            Ref::keyword("CREATE").to_matchable(),
+            Ref::new("TemporaryTransientGrammar")
+                .optional()
+                .to_matchable(),
+            Ref::keyword("TABLE").to_matchable(),
+            Ref::new("IfNotExistsGrammar").optional().to_matchable(),
             one_of(vec![
-                Ref::keyword("BEGIN").to_matchable(),
-                Ref::keyword("COMMIT").to_matchable(),
-                Ref::keyword("ROLLBACK").to_matchable(),
-                Ref::keyword("END").to_matchable(),
+                Ref::new("TableReferenceSegment").to_matchable(),
+                Ref::new("SingleQuotedIdentifierSegment").to_matchable(),
             ])
             .to_matchable(),
-            one_of(vec![Ref::keyword("TRANSACTION").to_matchable()])
-                .config(|config| {
-                    config.optional();
-                })
+            one_of(vec![
+                Bracketed::new(vec![
+                    Delimited::new(vec![
+                        // The comma between two table constraints is optional.
+                        AnyNumberOf::new(vec![Ref::new("TableConstraintSegment").to_matchable()])
+                            .config(|config| config.min_times(1))
+                            .to_matchable(),
+                        Ref::new("ColumnDefinitionSegment").to_matchable(),
+                    ])
+                    .to_matchable(),
+                ])
                 .to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("AS").to_matchable(),
+                    optionally_bracketed(vec![Ref::new("SelectableGrammar").to_matchable()])
+                        .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable(),
+            Ref::new("TableEndClauseSegment").optional().to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
+    sqlite_dialect.replace_grammar(
+        "TransactionStatementSegment",
+        one_of(vec![
             Sequence::new(vec![
-                Ref::keyword("TO").to_matchable(),
+                one_of(vec![
+                    Ref::keyword("BEGIN").to_matchable(),
+                    Ref::keyword("COMMIT").to_matchable(),
+                    Ref::keyword("ROLLBACK").to_matchable(),
+                    Ref::keyword("END").to_matchable(),
+                ])
+                .to_matchable(),
+                one_of(vec![
+                    Ref::keyword("DEFERRED").to_matchable(),
+                    Ref::keyword("IMMEDIATE").to_matchable(),
+                    Ref::keyword("EXCLUSIVE").to_matchable(),
+                ])
+                .config(|config| config.optional())
+                .to_matchable(),
+                Ref::keyword("TRANSACTION").optional().to_matchable(),
+                Sequence::new(vec![
+                    Ref::keyword("TO").to_matchable(),
+                    Ref::keyword("SAVEPOINT").optional().to_matchable(),
+                    Ref::new("ObjectReferenceSegment").to_matchable(),
+                ])
+                .config(|config| config.optional())
+                .to_matchable(),
+            ])
+            .to_matchable(),
+            Sequence::new(vec![
                 Ref::keyword("SAVEPOINT").to_matchable(),
                 Ref::new("ObjectReferenceSegment").to_matchable(),
             ])
-            .config(|config| {
-                config.optional();
-            })
+            .to_matchable(),
+            Sequence::new(vec![
+                Ref::keyword("RELEASE").to_matchable(),
+                Ref::keyword("SAVEPOINT").optional().to_matchable(),
+                Ref::new("ObjectReferenceSegment").to_matchable(),
+            ])
             .to_matchable(),
         ])
         .to_matchable(),
@@ -1483,11 +1647,14 @@ pub fn raw_dialect() -> Dialect {
 
     sqlite_dialect.add([(
         "PragmaReferenceSegment".into(),
-        NodeMatcher::new(SyntaxKind::PragmaReference, |sqlite_dialect| {
-            sqlite_dialect
-                .grammar("ObjectReferenceSegment")
-                .match_grammar(sqlite_dialect)
-                .unwrap()
+        NodeMatcher::new(SyntaxKind::PragmaReference, |_| {
+            super::ansi::dotted_reference(
+                one_of(vec![
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                    Ref::new("NakedIdentifierFullSegment").to_matchable(),
+                ])
+                .to_matchable(),
+            )
         })
         .to_matchable()
         .into(),
@@ -1520,6 +1687,7 @@ pub fn raw_dialect() -> Dialect {
                 Ref::keyword("PASSIVE").to_matchable(),
                 Ref::keyword("RESTART").to_matchable(),
                 Ref::keyword("RESET").to_matchable(),
+                Ref::new("SingleIdentifierGrammar").to_matchable(),
             ]);
 
             Sequence::new(vec![
@@ -1702,6 +1870,37 @@ pub fn raw_dialect() -> Dialect {
         .to_matchable(),
     );
 
+    // Each module reads the text of its arguments in its own way: FTS4 takes `content='a'` but
+    // not `content = 'a'`.
+    sqlite_dialect.add([(
+        "VirtualTableArgumentsSegment".into(),
+        NodeMatcher::new(SyntaxKind::VirtualTableArguments, |_| {
+            one_of(vec![
+                Delimited::new(vec![
+                    Sequence::new(vec![
+                        Ref::new("SingleIdentifierGrammar").to_matchable(),
+                        Ref::new("EqualsSegment").to_matchable(),
+                        one_of(vec![
+                            Ref::new("QuotedLiteralSegment").to_matchable(),
+                            Ref::new("NumericLiteralSegment").to_matchable(),
+                            Ref::new("ObjectReferenceSegment").to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .to_matchable(),
+                    Ref::new("QuotedLiteralSegment").to_matchable(),
+                    Ref::new("NumericLiteralSegment").to_matchable(),
+                    Ref::new("SingleIdentifierGrammar").to_matchable(),
+                ])
+                .to_matchable(),
+                Anything::new().to_matchable(),
+            ])
+            .to_matchable()
+        })
+        .to_matchable()
+        .into(),
+    )]);
+
     sqlite_dialect.add([(
         "CreateVirtualTableStatementSegment".into(),
         NodeMatcher::new(SyntaxKind::CreateVirtualTableStatement, |_| {
@@ -1714,30 +1913,11 @@ pub fn raw_dialect() -> Dialect {
                 Ref::keyword("USING").to_matchable(),
                 Ref::new("SingleIdentifierGrammar").to_matchable(),
                 Bracketed::new(vec![
-                    Delimited::new(vec![
-                        one_of(vec![
-                            Sequence::new(vec![
-                                Ref::new("SingleIdentifierGrammar").to_matchable(),
-                                Ref::new("EqualsSegment").to_matchable(),
-                                one_of(vec![
-                                    Ref::new("QuotedLiteralSegment").to_matchable(),
-                                    Ref::new("NumericLiteralSegment").to_matchable(),
-                                    Ref::new("ObjectReferenceSegment").to_matchable(),
-                                ])
-                                .to_matchable(),
-                            ])
-                            .to_matchable(),
-                            Ref::new("QuotedLiteralSegment").to_matchable(),
-                            Ref::new("NumericLiteralSegment").to_matchable(),
-                            Ref::new("SingleIdentifierGrammar").to_matchable(),
-                        ])
+                    Ref::new("VirtualTableArgumentsSegment")
+                        .optional()
                         .to_matchable(),
-                    ])
-                    .to_matchable(),
                 ])
-                .config(|config| {
-                    config.optional();
-                })
+                .config(|config| config.optional())
                 .to_matchable(),
             ])
             .to_matchable()
@@ -1989,12 +2169,7 @@ fn indexed_columns_grammar() -> Matchable {
     Delimited::new(vec![
         Sequence::new(vec![
             Ref::new("ColumnReferenceSegment").to_matchable(),
-            Sequence::new(vec![
-                Ref::keyword("COLLATE").to_matchable(),
-                Ref::new("CollationReferenceSegment").to_matchable(),
-            ])
-            .config(|config| config.optional())
-            .to_matchable(),
+            Ref::new("CollateGrammar").optional().to_matchable(),
             one_of(vec![
                 Ref::keyword("ASC").to_matchable(),
                 Ref::keyword("DESC").to_matchable(),

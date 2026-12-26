@@ -1,0 +1,123 @@
+file:
+- batch:
+  - statement:
+    - create_index_statement:
+      - keyword: CREATE
+      - keyword: UNIQUE
+      - keyword: CLUSTERED
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: i
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - hash_identifier: '#t'
+      - bracketed:
+        - start_bracket: (
+        - index_column_definition:
+          - naked_identifier: id
+        - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - create_index_statement:
+      - keyword: CREATE
+      - keyword: UNIQUE
+      - keyword: INDEX
+      - database_reference:
+        - quoted_identifier: '[i]'
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - quoted_identifier: '[t]'
+      - bracketed:
+        - start_bracket: (
+        - index_column_definition:
+          - quoted_identifier: '[a]'
+        - end_bracket: )
+      - where_clause:
+        - keyword: WHERE
+        - expression:
+          - column_reference:
+            - quoted_identifier: '[a]'
+          - keyword: IS
+          - keyword: NOT
+          - null_literal: 'NULL'
+  - statement_terminator: ;
+  - statement:
+    - create_index_statement:
+      - keyword: CREATE
+      - keyword: NONCLUSTERED
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: i
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: dbo
+          - dot: .
+          - naked_identifier: t
+      - bracketed:
+        - start_bracket: (
+        - index_column_definition:
+          - naked_identifier: a
+          - keyword: ASC
+        - comma: ','
+        - index_column_definition:
+          - naked_identifier: b
+          - keyword: DESC
+        - end_bracket: )
+      - keyword: INCLUDE
+      - bracketed:
+        - start_bracket: (
+        - column_reference:
+          - naked_identifier: c
+        - comma: ','
+        - column_reference:
+          - naked_identifier: d
+        - end_bracket: )
+      - relational_index_options:
+        - keyword: WITH
+        - bracketed:
+          - start_bracket: (
+          - keyword: PAD_INDEX
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - keyword: OFF
+          - comma: ','
+          - keyword: FILLFACTOR
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - integer_literal: '90'
+          - end_bracket: )
+      - on_partition_or_filegroup_statement:
+        - filegroup_clause:
+          - keyword: ON
+          - filegroup_name:
+            - quoted_identifier: '[PRIMARY]'
+  - statement_terminator: ;
+  - statement:
+    - create_index_statement:
+      - keyword: CREATE
+      - keyword: INDEX
+      - database_reference:
+        - naked_identifier: i
+      - keyword: ON
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - bracketed:
+        - start_bracket: (
+        - index_column_definition:
+          - naked_identifier: a
+        - end_bracket: )
+      - on_partition_or_filegroup_statement:
+        - partition_scheme_clause:
+          - keyword: ON
+          - partition_scheme_name:
+            - naked_identifier: scheme
+          - bracketed:
+            - start_bracket: (
+            - column_reference:
+              - naked_identifier: a
+            - end_bracket: )
+  - statement_terminator: ;

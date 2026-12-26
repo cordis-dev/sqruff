@@ -1,0 +1,32 @@
+file:
+- batch:
+  - statement:
+    - create_table_statement:
+      - create_table_statement:
+        - keyword: CREATE
+        - keyword: TABLE
+        - table_reference:
+          - object_reference:
+            - naked_identifier: t
+        - bracketed:
+          - start_bracket: (
+          - column_definition:
+            - naked_identifier: a
+            - data_type:
+              - keyword: UNIQUEIDENTIFIER
+            - column_constraint_segment:
+              - keyword: ROWGUIDCOL
+            - column_constraint_segment:
+              - keyword: NOT
+              - keyword: 'NULL'
+            - column_constraint_segment:
+              - keyword: DEFAULT
+              - function:
+                - function_name:
+                  - function_name_identifier: NEWID
+                - function_contents:
+                  - bracketed:
+                    - start_bracket: (
+                    - end_bracket: )
+          - end_bracket: )
+  - statement_terminator: ;

@@ -1,0 +1,195 @@
+file:
+- batch:
+  - statement:
+    - create_table_statement:
+      - create_table_statement:
+        - keyword: CREATE
+        - keyword: TABLE
+        - table_reference:
+          - object_reference:
+            - naked_identifier: t
+        - bracketed:
+          - start_bracket: (
+          - column_definition:
+            - naked_identifier: a
+            - data_type:
+              - keyword: INT
+            - column_constraint_segment:
+              - keyword: NOT
+              - keyword: 'NULL'
+          - comma: ','
+          - column_definition:
+            - naked_identifier: b
+            - data_type:
+              - keyword: DATE
+            - column_constraint_segment:
+              - keyword: CONSTRAINT
+              - object_reference:
+                - naked_identifier: u
+              - keyword: UNIQUE
+              - keyword: NONCLUSTERED
+              - relational_index_options:
+                - keyword: WITH
+                - bracketed:
+                  - start_bracket: (
+                  - keyword: PAD_INDEX
+                  - comparison_operator:
+                    - raw_comparison_operator: =
+                  - keyword: OFF
+                  - end_bracket: )
+          - comma: ','
+          - table_constraint:
+            - keyword: CONSTRAINT
+            - object_reference:
+              - quoted_identifier: '[p]'
+            - keyword: PRIMARY
+            - keyword: KEY
+            - keyword: CLUSTERED
+            - bracketed_index_column_list_grammar:
+              - bracketed:
+                - start_bracket: (
+                - index_column_definition:
+                  - naked_identifier: a
+                  - keyword: ASC
+                - end_bracket: )
+            - relational_index_options:
+              - keyword: WITH
+              - bracketed:
+                - start_bracket: (
+                - keyword: PAD_INDEX
+                - comparison_operator:
+                  - raw_comparison_operator: =
+                - keyword: OFF
+                - comma: ','
+                - keyword: OPTIMIZE_FOR_SEQUENTIAL_KEY
+                - comparison_operator:
+                  - raw_comparison_operator: =
+                - keyword: OFF
+                - end_bracket: )
+            - on_partition_or_filegroup_statement:
+              - filegroup_clause:
+                - keyword: ON
+                - filegroup_name:
+                  - quoted_identifier: '[PRIMARY]'
+          - comma: ','
+          - table_constraint:
+            - keyword: UNIQUE
+            - bracketed:
+              - start_bracket: (
+              - column_reference:
+                - naked_identifier: b
+              - end_bracket: )
+            - relational_index_options:
+              - keyword: WITH
+              - keyword: FILLFACTOR
+              - comparison_operator:
+                - raw_comparison_operator: =
+              - integer_literal: '80'
+          - comma: ','
+          - table_constraint:
+            - keyword: CONSTRAINT
+            - object_reference:
+              - naked_identifier: c
+            - check_constraint_grammar:
+              - keyword: CHECK
+              - bracketed:
+                - start_bracket: (
+                - expression:
+                  - column_reference:
+                    - naked_identifier: b
+                  - comparison_operator:
+                    - raw_comparison_operator: <
+                    - raw_comparison_operator: =
+                  - function:
+                    - function_name:
+                      - function_name_identifier: DATEADD
+                    - function_contents:
+                      - bracketed:
+                        - start_bracket: (
+                        - date_part: YEAR
+                        - comma: ','
+                        - expression:
+                          - numeric_literal:
+                            - sign_indicator: '-'
+                            - numeric_literal: '18'
+                        - comma: ','
+                        - expression:
+                          - function:
+                            - function_name:
+                              - function_name_identifier: GETDATE
+                            - function_contents:
+                              - bracketed:
+                                - start_bracket: (
+                                - end_bracket: )
+                        - end_bracket: )
+                - end_bracket: )
+          - end_bracket: )
+        - keyword: ON
+        - table_reference:
+          - object_reference:
+            - quoted_identifier: '[PRIMARY]'
+        - keyword: TEXTIMAGE_ON
+        - filegroup_name:
+          - quoted_identifier: '[PRIMARY]'
+  - statement_terminator: ;
+  - statement:
+    - create_table_statement:
+      - create_table_statement:
+        - keyword: CREATE
+        - keyword: TABLE
+        - table_reference:
+          - object_reference:
+            - naked_identifier: u
+        - bracketed:
+          - start_bracket: (
+          - column_definition:
+            - naked_identifier: a
+            - data_type:
+              - keyword: INT
+          - end_bracket: )
+        - partition_scheme_clause:
+          - keyword: ON
+          - partition_scheme_name:
+            - naked_identifier: scheme
+          - bracketed:
+            - start_bracket: (
+            - column_reference:
+              - naked_identifier: a
+            - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - alter_table_statement:
+      - keyword: ALTER
+      - keyword: TABLE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - keyword: ADD
+      - table_constraint:
+        - keyword: CONSTRAINT
+        - object_reference:
+          - naked_identifier: p
+        - keyword: PRIMARY
+        - keyword: KEY
+        - keyword: CLUSTERED
+        - bracketed_index_column_list_grammar:
+          - bracketed:
+            - start_bracket: (
+            - index_column_definition:
+              - naked_identifier: a
+            - end_bracket: )
+        - relational_index_options:
+          - keyword: WITH
+          - bracketed:
+            - start_bracket: (
+            - keyword: ONLINE
+            - comparison_operator:
+              - raw_comparison_operator: =
+            - keyword: OFF
+            - end_bracket: )
+        - on_partition_or_filegroup_statement:
+          - filegroup_clause:
+            - keyword: ON
+            - filegroup_name:
+              - quoted_identifier: '[PRIMARY]'
+  - statement_terminator: ;

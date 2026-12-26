@@ -1,0 +1,32 @@
+file:
+- batch:
+  - statement:
+    - update_statement:
+      - keyword: UPDATE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: t
+      - set_clause_list:
+        - keyword: SET
+        - set_clause:
+          - tsql_variable: '@a'
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - column_reference:
+            - naked_identifier: b
+          - assignment_operator:
+            - raw_comparison_operator: =
+          - expression:
+            - column_reference:
+              - naked_identifier: b
+            - binary_operator: +
+            - integer_literal: '1'
+      - where_clause:
+        - keyword: WHERE
+        - expression:
+          - column_reference:
+            - naked_identifier: c
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - integer_literal: '1'
+  - statement_terminator: ;

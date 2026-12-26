@@ -465,12 +465,16 @@ pub struct Lexer {
     matchers: Vec<Matcher>,
     last_resort_lexer: Matcher,
     has_delimiter_command: bool,
+    client_command: Option<fn(&str) -> Option<&str>>,
+    is_slash_terminated: Option<fn(&str) -> bool>,
 }
 
 impl<'a> From<&'a Dialect> for Lexer {
     fn from(dialect: &'a Dialect) -> Self {
         Lexer {
             has_delimiter_command: dialect.has_delimiter_command,
+            client_command: dialect.client_command,
+            is_slash_terminated: dialect.is_slash_terminated,
             ..Lexer::new(dialect.lexer_matchers())
         }
     }
@@ -483,6 +487,19 @@ const DELIMITER_COMMAND: &str = "DELIMITER";
 struct ClientDelimiter<'a> {
     custom: Option<&'a str>,
     inside_statement: bool,
+    /// Whether a line with only `/` ends a statement, as in Oracle scripts.
+    slash_ends_statement: bool,
+    slash_terminated: bool,
+    line: LineContent,
+}
+
+/// The code on the current line so far.
+#[derive(Debug, Default, PartialEq)]
+enum LineContent {
+    #[default]
+    Empty,
+    Slash,
+    Other,
 }
 
 impl<'a> ClientDelimiter<'a> {
@@ -558,13 +575,25 @@ impl<'a> ClientDelimiter<'a> {
     fn advance(&mut self, elements: &[Element]) {
         for element in elements {
             match element.syntax_kind {
-                SyntaxKind::Semicolon => self.inside_statement = false,
+                SyntaxKind::Newline => {
+                    if self.line == LineContent::Slash {
+                        self.inside_statement = false;
+                    }
+                    self.line = LineContent::Empty;
+                }
                 SyntaxKind::Whitespace
-                | SyntaxKind::Newline
                 | SyntaxKind::Comment
                 | SyntaxKind::InlineComment
                 | SyntaxKind::BlockComment => {}
-                _ => self.inside_statement = true,
+                SyntaxKind::Divide
+                    if self.slash_ends_statement && self.line == LineContent::Empty =>
+                {
+                    self.line = LineContent::Slash;
+                }
+                kind => {
+                    self.inside_statement = kind != SyntaxKind::Semicolon || self.slash_terminated;
+                    self.line = LineContent::Other;
+                }
             }
         }
     }
@@ -611,6 +640,8 @@ impl Lexer {
                 SyntaxKind::Unlexable,
             ),
             has_delimiter_command: false,
+            client_command: None,
+            is_slash_terminated: None,
         }
     }
 
@@ -628,7 +659,10 @@ impl Lexer {
         // Hold one cache for this lexing pass instead, while the pool still
         // permits separate files to be lexed concurrently.
         let mut regex_cache = self.regex_caches.get();
-        let mut client_delimiter = ClientDelimiter::default();
+        let mut client_delimiter = ClientDelimiter {
+            slash_ends_statement: self.is_slash_terminated.is_some(),
+            ..ClientDelimiter::default()
+        };
 
         loop {
             let mut res = self.lex_match(str_buff, &mut regex_cache, &mut client_delimiter);
@@ -708,6 +742,20 @@ impl Lexer {
                 elem_buff.append(&mut match_result.elements);
                 forward_string = match_result.forward_string;
                 continue 'main;
+            }
+
+            // The indent of a command is lexed on its own, so that rules can see it.
+            if !client_delimiter.inside_statement
+                && !forward_string.starts_with(char::is_whitespace)
+            {
+                if let Some(command) = self.client_command.and_then(|find| find(forward_string)) {
+                    elem_buff.push(Element::new("client_command", SyntaxKind::Comment, command));
+                    forward_string = &forward_string[command.len()..];
+                    continue 'main;
+                }
+                client_delimiter.slash_terminated = self
+                    .is_slash_terminated
+                    .is_some_and(|is_slash_terminated| is_slash_terminated(forward_string));
             }
 
             for matcher in &self.matchers {
@@ -1479,6 +1527,47 @@ mod tests {
         assert_eq!(
             lex_client_script("delimiter $$\na; '$$' b$$\nDELIMITER ;\nc$$;"),
             expected
+        );
+    }
+
+    #[test]
+    fn test_parser_lexer_client_command() {
+        use SyntaxKind::{Comment, Dot, Semicolon, Word};
+
+        let lexer = Lexer {
+            client_command: Some(|script| {
+                script.lines().next().filter(|line| line.starts_with('.'))
+            }),
+            ..Lexer::new(&[
+                Matcher::regex("newline", r"\r?\n", SyntaxKind::Newline),
+                Matcher::regex("word", r"[a-z0-9]+", Word),
+                Matcher::string("dot", ".", Dot),
+                Matcher::string("semicolon", ";", Semicolon),
+            ])
+        };
+        let (segments, _) = lexer.lex(
+            &Tables::default(),
+            ".mode 'csv\r\n.import a;b t\na\n.mode;\n.echo off",
+        );
+        let tokens = segments
+            .iter()
+            .filter(|segment| {
+                !segment.is_type(SyntaxKind::Newline) && !segment.is_type(SyntaxKind::EndOfFile)
+            })
+            .map(|segment| (segment.raw().as_str(), segment.get_type()))
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            tokens,
+            [
+                (".mode 'csv", Comment),
+                (".import a;b t", Comment),
+                ("a", Word),
+                (".", Dot),
+                ("mode", Word),
+                (";", Semicolon),
+                (".echo off", Comment),
+            ]
         );
     }
 

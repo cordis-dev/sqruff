@@ -1,0 +1,89 @@
+file:
+- statement:
+  - create_event_trigger_statement:
+    - keyword: CREATE
+    - keyword: EVENT
+    - keyword: TRIGGER
+    - naked_identifier: a
+    - keyword: ON
+    - naked_identifier: ddl_command_end
+    - keyword: EXECUTE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f
+    - bracketed:
+      - start_bracket: (
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - create_event_trigger_statement:
+    - keyword: CREATE
+    - keyword: EVENT
+    - keyword: TRIGGER
+    - naked_identifier: b
+    - keyword: ON
+    - naked_identifier: sql_drop
+    - keyword: WHEN
+    - keyword: TAG
+    - keyword: IN
+    - bracketed:
+      - start_bracket: (
+      - quoted_literal: '''DROP TABLE'''
+      - comma: ','
+      - quoted_literal: '''DROP VIEW'''
+      - end_bracket: )
+    - keyword: EXECUTE
+    - keyword: PROCEDURE
+    - function_name:
+      - function_name_identifier: f
+    - bracketed:
+      - start_bracket: (
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - alter_event_trigger_statement:
+    - keyword: ALTER
+    - keyword: EVENT
+    - keyword: TRIGGER
+    - naked_identifier: a
+    - keyword: DISABLE
+- statement_terminator: ;
+- statement:
+  - alter_event_trigger_statement:
+    - keyword: ALTER
+    - keyword: EVENT
+    - keyword: TRIGGER
+    - naked_identifier: a
+    - keyword: ENABLE
+    - keyword: ALWAYS
+- statement_terminator: ;
+- statement:
+  - alter_event_trigger_statement:
+    - keyword: ALTER
+    - keyword: EVENT
+    - keyword: TRIGGER
+    - naked_identifier: a
+    - keyword: RENAME
+    - keyword: TO
+    - naked_identifier: c
+- statement_terminator: ;
+- statement:
+  - drop_event_trigger_statement:
+    - keyword: DROP
+    - keyword: EVENT
+    - keyword: TRIGGER
+    - keyword: IF
+    - keyword: EXISTS
+    - naked_identifier: c
+    - keyword: CASCADE
+- statement_terminator: ;
+- statement:
+  - alter_event_trigger_statement:
+    - keyword: ALTER
+    - keyword: EVENT
+    - keyword: TRIGGER
+    - naked_identifier: c
+    - keyword: OWNER
+    - keyword: TO
+    - parameter: CURRENT_USER
+- statement_terminator: ;

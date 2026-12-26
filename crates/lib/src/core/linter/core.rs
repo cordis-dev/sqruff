@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
@@ -8,6 +9,7 @@ use crate::core::linter::common::{
     BatchRenderedResult, NewlineMap, ParsedString, ParsedVariant, RenderedFile,
 };
 use crate::core::linter::discovery::{PathDiscoveryOptions, paths_from_path_with_options};
+use crate::core::linter::encoding::Encoding;
 use crate::core::linter::linted_file::LintedFile;
 use crate::core::linter::linting_result::LintingResult;
 use crate::core::rules::noqa::IgnoreMask;
@@ -211,18 +213,9 @@ impl Linter {
 
         if self.config.discovers_file_config() {
             // Resolve once per directory and retain batching within each group.
-            // BTreeMap keeps group/output order deterministic.
-            let mut groups = std::collections::BTreeMap::<PathBuf, Vec<String>>::new();
-            for path in paths {
-                let parent = Path::new(&path)
-                    .parent()
-                    .filter(|path| !path.as_os_str().is_empty())
-                    .unwrap_or(Path::new("."));
-                groups.entry(parent.to_path_buf()).or_default().push(path);
-            }
             let mut files = Vec::new();
             let mut skipped = 0;
-            for (directory, paths) in groups {
+            for (directory, paths) in Self::group_by_directory(paths) {
                 let config = self.config.make_child_from_path(&directory)?;
                 let linter = self.with_config(config)?;
                 let result = linter.lint_files(paths, fix)?;
@@ -232,6 +225,19 @@ impl Linter {
             return Ok(LintingResult::new_with_files_skipped(files, skipped));
         }
         self.lint_files(paths, fix)
+    }
+
+    /// The paths by their directory, in a deterministic order.
+    fn group_by_directory(paths: Vec<String>) -> BTreeMap<PathBuf, Vec<String>> {
+        let mut groups = BTreeMap::<PathBuf, Vec<String>>::new();
+        for path in paths {
+            let parent = Path::new(&path)
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
+            groups.entry(parent.to_path_buf()).or_default().push(path);
+        }
+        groups
     }
 
     fn lint_files(
@@ -323,7 +329,10 @@ impl Linter {
             let contents = std::fs::read(path).map_err(|error| {
                 SQLFluffUserError::new(format!("Cannot read file contents for {path}: {error}"))
             })?;
-            let size = String::from_utf8_lossy(&contents).chars().count();
+            let size = Encoding::detect(&contents)
+                .decode_lossy(&contents)
+                .chars()
+                .count();
             if size as i128 > limit {
                 let reason = format!(
                     "File is {size} characters, exceeding large_file_skip_char_limit of {limit} \
@@ -412,13 +421,18 @@ impl Linter {
         rendered
     }
 
-    /// Decode a file as UTF-8, with a violation if invalid bytes were replaced.
+    /// Decode a file, with a violation if invalid bytes were replaced.
     fn decode_file<'a>(bytes: &'a [u8], fname: &str) -> (Cow<'a, str>, Option<SQLTemplaterError>) {
-        let decoded = String::from_utf8_lossy(bytes);
-        // The result is only owned when invalid bytes had to be replaced.
-        let violation = matches!(decoded, Cow::Owned(_))
-            .then(|| SQLTemplaterError::new(format!("{fname} is not valid UTF-8")));
-        (decoded, violation)
+        let encoding = Encoding::detect(bytes);
+        if let Some(decoded) = encoding.decode(bytes) {
+            return (decoded, None);
+        }
+        let name = match encoding {
+            Encoding::Utf8 => "UTF-8",
+            Encoding::Utf16Le | Encoding::Utf16Be => "UTF-16",
+        };
+        let violation = SQLTemplaterError::new(format!("{fname} is not valid {name}"));
+        (encoding.decode_lossy(bytes), Some(violation))
     }
 
     /// Render multiple files in a batch using the templater's batch processing.
@@ -1452,6 +1466,19 @@ rules = all
     // test_lint_path_parallel_wrapper_exception
     // test__linter__get_runner_processes
     // test__linter__linting_unexpected_error_handled_gracefully
+    #[test]
+    fn files_are_grouped_by_directory() {
+        let paths = ["b/1.sql", "a/2.sql", "3.sql", "a/4.sql"].map(str::to_owned);
+        let groups = Linter::group_by_directory(paths.to_vec())
+            .into_values()
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            groups,
+            [vec!["3.sql"], vec!["a/2.sql", "a/4.sql"], vec!["b/1.sql"]]
+        );
+    }
+
     #[test]
     fn test_linter_empty_file() {
         let linter = Linter::new(

@@ -808,3 +808,51 @@ test_pass_oracle_using_index_inline_multi_constraint:
   configs:
     core:
       dialect: oracle
+
+test_pass_oracle_declaration_like_connect_command:
+  # `conn conn_type;` is a declaration here, not a SQL*Plus command.
+  pass_str: |
+    CREATE OR REPLACE PROCEDURE p AS
+        n NUMBER;
+    BEGIN
+        DECLARE
+            m NUMBER;
+            conn conn_type;
+        BEGIN
+            n := 1;
+        END;
+    END;
+    /
+  configs:
+    core:
+      dialect: oracle
+
+test_fail_oracle_plsql_lines_like_sqlplus_commands:
+  # SQL*Plus reads a PL/SQL block up to `/`, so it finds no commands in it.
+  fail_str: |
+    DECLARE
+      n NUMBER;
+      conn conn_type;
+    BEGIN
+      IF n = 1 THEN
+        n := 2;
+        quit;
+      END IF;
+    END;
+    /
+      SPOOL OFF
+  fix_str: |
+    DECLARE
+        n NUMBER;
+        conn conn_type;
+    BEGIN
+        IF n = 1 THEN
+            n := 2;
+            quit;
+        END IF;
+    END;
+    /
+    SPOOL OFF
+  configs:
+    core:
+      dialect: oracle

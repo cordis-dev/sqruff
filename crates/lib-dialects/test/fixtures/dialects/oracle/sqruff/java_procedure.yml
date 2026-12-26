@@ -1,0 +1,24 @@
+file:
+- oracle_batch:
+  - statement:
+    - oracle_create_procedure_statement:
+      - keyword: CREATE
+      - keyword: OR
+      - keyword: REPLACE
+      - keyword: PROCEDURE
+      - oracle_function_name:
+        - function_name_identifier: p
+      - function_parameter_list:
+        - bracketed:
+          - start_bracket: (
+          - parameter: a
+          - keyword: IN
+          - data_type:
+            - data_type_identifier: VARCHAR2
+          - end_bracket: )
+      - keyword: AS
+      - keyword: LANGUAGE
+      - keyword: JAVA
+      - keyword: NAME
+      - quoted_literal: '''X.y(java.lang.String)'''
+      - statement_terminator: ;

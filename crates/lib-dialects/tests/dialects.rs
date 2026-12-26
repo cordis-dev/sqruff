@@ -144,7 +144,6 @@ fn known_missing_references(dialect: DialectKind) -> &'static [&'static str] {
         DialectKind::Oracle => &[
             "AUTHENTICATION",
             "EXCEPTIONS",
-            "HASH",
             "METADATA",
             "RETENTION",
             "SETTINGS",
@@ -192,10 +191,8 @@ fn known_missing_references(dialect: DialectKind) -> &'static [&'static str] {
             "SPECIFIC",
             "STATIC",
         ],
-        DialectKind::Sqlite => &["BINDING", "DATA", "MATCHED", "PARTIAL", "SCHEMA", "SIMPLE"],
-        // Inherited MySQL reference absent from the upstream Doris keyword sets.
-        DialectKind::Doris => &["OPTIMIZER_COSTS"],
-        DialectKind::Starrocks => &["BITMAP", "OPTIMIZER_COSTS"],
+        DialectKind::Sqlite => &["BINDING", "DATA", "MATCHED", "SCHEMA"],
+        DialectKind::Starrocks => &["BITMAP"],
         DialectKind::Trino => &["BINDING", "LANGUAGE", "RETURNS"],
         _ => &[],
     }
@@ -953,6 +950,21 @@ fn tsql_cursor_accepts_json_and_xml_for_clauses() {
             check_no_unparsable_segments(&tree).is_empty(),
             "cursor should accept a SELECT with FOR JSON/XML: {sql}",
         );
+    }
+}
+
+#[test]
+fn postgres_unfinished_alias_is_unparsable() {
+    let dialect = kind_to_dialect(&DialectKind::Postgres, None).unwrap();
+    let tables = Tables::default();
+    let lexer = Lexer::from(&dialect);
+    let parser = Parser::from(&dialect);
+
+    for sql in ["SELECT a AS", "SELECT a AS FROM t;"] {
+        let (tokens, lex_errors) = lexer.lex(&tables, sql);
+        assert!(lex_errors.is_empty(), "{sql}");
+        let tree = parser.parse(&tables, &tokens).unwrap().unwrap();
+        assert!(!check_no_unparsable_segments(&tree).is_empty(), "{sql}");
     }
 }
 

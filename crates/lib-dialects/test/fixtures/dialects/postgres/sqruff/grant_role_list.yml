@@ -1,0 +1,62 @@
+file:
+- statement:
+  - access_statement:
+    - grant_statement:
+      - keyword: GRANT
+      - object_reference:
+        - naked_identifier: anon
+      - comma: ','
+      - object_reference:
+        - naked_identifier: authenticated
+      - keyword: TO
+      - access_target:
+        - role_reference:
+          - naked_identifier: authenticator
+- statement_terminator: ;
+- statement:
+  - access_statement:
+    - revoke_statement:
+      - keyword: REVOKE
+      - user_reference:
+        - naked_identifier: anon
+      - comma: ','
+      - user_reference:
+        - naked_identifier: authenticated
+      - keyword: FROM
+      - access_target:
+        - role_reference:
+          - naked_identifier: authenticator
+- statement_terminator: ;
+- statement:
+  - access_statement:
+    - grant_statement:
+      - keyword: GRANT
+      - access_permissions:
+        - access_permission:
+          - keyword: ALL
+      - keyword: ON
+      - access_object:
+        - object_reference:
+          - naked_identifier: language
+      - keyword: TO
+      - access_target:
+        - role_reference:
+          - naked_identifier: reader
+- statement_terminator: ;
+- statement:
+  - access_statement:
+    - grant_statement:
+      - keyword: GRANT
+      - access_permissions:
+        - access_permission:
+          - keyword: ALL
+      - keyword: ON
+      - access_object:
+        - keyword: LANGUAGE
+        - object_reference:
+          - naked_identifier: plpgsql
+      - keyword: TO
+      - access_target:
+        - role_reference:
+          - naked_identifier: reader
+- statement_terminator: ;

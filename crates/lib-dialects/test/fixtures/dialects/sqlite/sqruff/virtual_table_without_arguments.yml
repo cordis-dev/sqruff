@@ -1,0 +1,14 @@
+file:
+- statement:
+  - create_virtual_table_statement:
+    - keyword: CREATE
+    - keyword: VIRTUAL
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: s
+    - keyword: USING
+    - naked_identifier: spatial_index
+    - bracketed:
+      - start_bracket: (
+      - end_bracket: )
+- statement_terminator: ;

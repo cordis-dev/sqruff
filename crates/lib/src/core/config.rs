@@ -354,8 +354,9 @@ impl FluffConfig {
         Ok(config)
     }
 
+    /// Without local configs every file has this config.
     pub(crate) fn discovers_file_config(&self) -> bool {
-        self.discover_file_config
+        self.discover_file_config && !self.ignore_local_config
     }
 
     /// In-memory configs remain self-contained; filesystem configs resolve each file anew.

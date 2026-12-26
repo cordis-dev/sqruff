@@ -121,3 +121,11 @@ test_bare_functions_4:
     rules:
       capitalisation.functions:
         extended_capitalisation_policy: snake
+
+test_pass_clickhouse_index_type:
+  pass_str: |
+    SELECT COUNT(a) FROM t;
+    ALTER TABLE t ADD INDEX i a TYPE set(100) GRANULARITY 1;
+  configs:
+    core:
+      dialect: clickhouse

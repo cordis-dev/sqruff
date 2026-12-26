@@ -1,0 +1,26 @@
+file:
+- statement:
+  - create_language_statement:
+    - keyword: CREATE
+    - keyword: OR
+    - keyword: REPLACE
+    - keyword: PROCEDURAL
+    - keyword: LANGUAGE
+    - naked_identifier: plpgsql
+- statement_terminator: ;
+- statement:
+  - create_language_statement:
+    - keyword: CREATE
+    - keyword: TRUSTED
+    - keyword: LANGUAGE
+    - naked_identifier: plsample
+    - keyword: HANDLER
+    - object_reference:
+      - naked_identifier: call_handler
+    - keyword: INLINE
+    - object_reference:
+      - naked_identifier: inline_handler
+    - keyword: VALIDATOR
+    - object_reference:
+      - naked_identifier: plsample_validator
+- statement_terminator: ;
