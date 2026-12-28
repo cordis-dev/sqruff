@@ -99,6 +99,7 @@ fn build_comparison_operator_grammar() -> Matchable {
         Ref::new("LessThanSegment").to_matchable(),
         Ref::new("GreaterThanOrEqualToSegment").to_matchable(),
         Ref::new("LessThanOrEqualToSegment").to_matchable(),
+        Ref::new("NetworkContainmentSegment").to_matchable(),
         Ref::new("NotEqualToSegment").to_matchable(),
         Ref::new("LikeOperatorSegment").to_matchable(),
         Sequence::new(vec![
@@ -125,6 +126,16 @@ fn build_comparison_operator_grammar() -> Matchable {
     ];
 
     one_of(operators).to_matchable()
+}
+
+/// `{ OLD | NEW } TABLE [ AS ] name` of a trigger.
+fn transition_table() -> Matchable {
+    Sequence::new(vec![
+        ansi::any_keywords(&["OLD TABLE", "NEW TABLE"]),
+        Ref::keyword("AS").optional().to_matchable(),
+        Ref::new("TableReferenceSegment").to_matchable(),
+    ])
+    .to_matchable()
 }
 
 fn overlaps_operand() -> Matchable {
@@ -1068,6 +1079,28 @@ pub fn raw_dialect() -> Dialect {
         (
             "ComparisonOperatorGrammar".into(),
             build_comparison_operator_grammar().into(),
+        ),
+        (
+            // `<<=` and `>>=`, used with `inet` and `cidr` values.
+            "NetworkContainmentSegment".into(),
+            NodeMatcher::new(SyntaxKind::ComparisonOperator, |_| {
+                let operator = |angle: &'static str| {
+                    Sequence::new(vec![
+                        Ref::new(angle).to_matchable(),
+                        Ref::new(angle).to_matchable(),
+                        Ref::new("RawEqualsSegment").to_matchable(),
+                    ])
+                    .allow_gaps(false)
+                    .to_matchable()
+                };
+                one_of(vec![
+                    operator("RawLessThanSegment"),
+                    operator("RawGreaterThanSegment"),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
         ),
         (
             "NakedIdentifierSegment".into(),
@@ -2738,10 +2771,22 @@ pub fn raw_dialect() -> Dialect {
                         Ref::new("ExpressionSegment").to_matchable(),
                     ])
                     .to_matchable(),
+                    ansi::optional_sequence(vec![ansi::any_keywords(&["ROW", "ROWS"])]),
                     MetaSegment::dedent().to_matchable(),
                 ])
                 .to_matchable()
             })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            // `LimitClauseSegment` also takes an `OFFSET` after it.
+            "SelectLimitGrammar".into(),
+            Sequence::new(vec![
+                Ref::new("OffsetClauseSegment").optional().to_matchable(),
+                Ref::new("LimitClauseSegment").optional().to_matchable(),
+                Ref::new("FetchClauseSegment").optional().to_matchable(),
+            ])
             .to_matchable()
             .into(),
         ),
@@ -2787,9 +2832,7 @@ pub fn raw_dialect() -> Dialect {
                     Ref::new("NamedWindowSegment").optional().to_matchable(),
                     Ref::new("OrderByClauseSegment").optional().to_matchable(),
                     Ref::new("ForClauseSegment").optional().to_matchable(),
-                    Ref::new("LimitClauseSegment").optional().to_matchable(),
-                    Ref::new("OffsetClauseSegment").optional().to_matchable(),
-                    Ref::new("FetchClauseSegment").optional().to_matchable(),
+                    Ref::new("SelectLimitGrammar").optional().to_matchable(),
                     Ref::new("ForClauseSegment").optional().to_matchable(),
                 ]),
                 None,
@@ -3556,7 +3599,11 @@ pub fn raw_dialect() -> Dialect {
                     Ref::new("OrReplaceGrammar").optional().to_matchable(),
                     Ref::keyword("AGGREGATE").to_matchable(),
                     Ref::new("ObjectReferenceSegment").to_matchable(),
-                    Ref::new("FunctionParameterListGrammar").to_matchable(),
+                    one_of(vec![
+                        Ref::new("FunctionParameterListGrammar").to_matchable(),
+                        Bracketed::new(vec![Ref::new("StarSegment").to_matchable()]).to_matchable(),
+                    ])
+                    .to_matchable(),
                     Bracketed::new(vec![Anything::new().to_matchable()]).to_matchable(),
                 ])
                 .to_matchable()
@@ -8034,26 +8081,12 @@ pub fn raw_dialect() -> Dialect {
                 .to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("REFERENCING").to_matchable(),
-                    one_of(vec![
-                        Ref::keyword("OLD").to_matchable(),
-                        Ref::keyword("NEW").to_matchable(),
-                    ])
-                    .to_matchable(),
-                    Ref::keyword("TABLE").to_matchable(),
-                    Ref::keyword("AS").to_matchable(),
-                    Ref::new("TableReferenceSegment").to_matchable(),
-                    Sequence::new(vec![
-                        one_of(vec![
-                            Ref::keyword("OLD").to_matchable(),
-                            Ref::keyword("NEW").to_matchable(),
-                        ])
+                    AnyNumberOf::new(vec![transition_table()])
+                        .config(|this| {
+                            this.min_times = 1;
+                            this.max_times = Some(2);
+                        })
                         .to_matchable(),
-                        Ref::keyword("TABLE").to_matchable(),
-                        Ref::keyword("AS").to_matchable(),
-                        Ref::new("TableReferenceSegment").to_matchable(),
-                    ])
-                    .config(|this| this.optional())
-                    .to_matchable(),
                 ])
                 .to_matchable(),
                 Sequence::new(vec![
@@ -9626,9 +9659,29 @@ pub fn raw_dialect() -> Dialect {
             .to_matchable(),
             Ref::new("AliasExpressionSegment").optional().to_matchable(),
             Ref::new("OrderByClauseSegment").optional().to_matchable(),
-            Ref::new("LimitClauseSegment").optional().to_matchable(),
+            Ref::new("SelectLimitGrammar").optional().to_matchable(),
         ])
         .to_matchable(),
+    );
+
+    postgres.replace_grammar(
+        "SetExpressionSegment",
+        postgres
+            .grammar("SetExpressionSegment")
+            .match_grammar(&postgres)
+            .unwrap()
+            .copy(
+                Some(vec![
+                    Ref::new("SelectLimitGrammar").optional().to_matchable(),
+                ]),
+                None,
+                Some(Ref::new("LimitClauseSegment").optional().to_matchable()),
+                Some(vec![
+                    Ref::new("LimitClauseSegment").optional().to_matchable(),
+                ]),
+                Vec::new(),
+                false,
+            ),
     );
 
     postgres.replace_grammar(

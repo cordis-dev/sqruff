@@ -1,0 +1,46 @@
+file:
+- batch:
+  - statement:
+    - alter_table_statement:
+      - keyword: ALTER
+      - keyword: TABLE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: dbo
+          - dot: .
+          - naked_identifier: t
+      - keyword: ENABLE
+      - keyword: CHANGE_TRACKING
+  - statement_terminator: ;
+  - statement:
+    - alter_table_statement:
+      - keyword: ALTER
+      - keyword: TABLE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: dbo
+          - dot: .
+          - naked_identifier: t
+      - keyword: ENABLE
+      - keyword: CHANGE_TRACKING
+      - keyword: WITH
+      - bracketed:
+        - start_bracket: (
+        - property_name_identifier: TRACK_COLUMNS_UPDATED
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - keyword: ON
+        - end_bracket: )
+  - statement_terminator: ;
+  - statement:
+    - alter_table_statement:
+      - keyword: ALTER
+      - keyword: TABLE
+      - table_reference:
+        - object_reference:
+          - naked_identifier: dbo
+          - dot: .
+          - naked_identifier: t
+      - keyword: DISABLE
+      - keyword: CHANGE_TRACKING
+  - statement_terminator: ;

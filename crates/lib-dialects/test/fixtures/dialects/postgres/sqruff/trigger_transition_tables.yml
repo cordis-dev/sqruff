@@ -1,0 +1,63 @@
+file:
+- statement:
+  - create_trigger_statement:
+    - keyword: CREATE
+    - keyword: TRIGGER
+    - trigger_reference:
+      - naked_identifier: a
+    - keyword: AFTER
+    - keyword: INSERT
+    - keyword: ON
+    - table_reference:
+      - naked_identifier: t
+    - keyword: REFERENCING
+    - keyword: NEW
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: new_rows
+    - keyword: FOR
+    - keyword: STATEMENT
+    - keyword: EXECUTE
+    - keyword: FUNCTION
+    - function:
+      - function_name:
+        - function_name_identifier: f
+      - function_contents:
+        - bracketed:
+          - start_bracket: (
+          - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - create_trigger_statement:
+    - keyword: CREATE
+    - keyword: TRIGGER
+    - trigger_reference:
+      - naked_identifier: b
+    - keyword: AFTER
+    - keyword: UPDATE
+    - keyword: ON
+    - table_reference:
+      - naked_identifier: t
+    - keyword: REFERENCING
+    - keyword: OLD
+    - keyword: TABLE
+    - table_reference:
+      - naked_identifier: old_rows
+    - keyword: NEW
+    - keyword: TABLE
+    - keyword: AS
+    - table_reference:
+      - naked_identifier: new_rows
+    - keyword: FOR
+    - keyword: EACH
+    - keyword: STATEMENT
+    - keyword: EXECUTE
+    - keyword: FUNCTION
+    - function:
+      - function_name:
+        - function_name_identifier: f
+      - function_contents:
+        - bracketed:
+          - start_bracket: (
+          - end_bracket: )
+- statement_terminator: ;

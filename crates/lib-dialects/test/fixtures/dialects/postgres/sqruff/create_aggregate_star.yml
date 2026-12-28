@@ -1,0 +1,28 @@
+file:
+- statement:
+  - create_aggregate_statement:
+    - keyword: CREATE
+    - keyword: AGGREGATE
+    - object_reference:
+      - naked_identifier: s
+      - dot: .
+      - naked_identifier: row_total
+    - bracketed:
+      - start_bracket: (
+      - star: '*'
+      - end_bracket: )
+    - bracketed:
+      - start_bracket: (
+      - word: SFUNC
+      - raw_comparison_operator: =
+      - word: add_one
+      - comma: ','
+      - word: STYPE
+      - raw_comparison_operator: =
+      - word: int
+      - comma: ','
+      - word: INITCOND
+      - raw_comparison_operator: =
+      - single_quote: '''0'''
+      - end_bracket: )
+- statement_terminator: ;

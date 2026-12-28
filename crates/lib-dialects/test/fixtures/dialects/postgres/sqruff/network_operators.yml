@@ -1,0 +1,60 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+          - comparison_operator:
+            - raw_comparison_operator: '>'
+            - raw_comparison_operator: '>'
+            - raw_comparison_operator: =
+          - cast_expression:
+            - quoted_literal: '''10.0.0.1'''
+            - casting_operator: '::'
+            - data_type:
+              - keyword: inet
+      - comma: ','
+      - select_clause_element:
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+          - comparison_operator:
+            - raw_comparison_operator: <
+            - raw_comparison_operator: <
+          - column_reference:
+            - naked_identifier: b
+      - comma: ','
+      - select_clause_element:
+        - expression:
+          - column_reference:
+            - naked_identifier: a
+          - comparison_operator:
+            - raw_comparison_operator: '>'
+            - raw_comparison_operator: '>'
+          - column_reference:
+            - naked_identifier: b
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: a
+        - comparison_operator:
+          - raw_comparison_operator: <
+          - raw_comparison_operator: <
+          - raw_comparison_operator: =
+        - cast_expression:
+          - quoted_literal: '''10.0.0.0/8'''
+          - casting_operator: '::'
+          - data_type:
+            - keyword: cidr
+- statement_terminator: ;

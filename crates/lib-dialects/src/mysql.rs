@@ -426,10 +426,10 @@ pub fn raw_dialect() -> Dialect {
                 .config(|this| this.optional())
                 .to_matchable(),
                 Ref::new("ParameterNameSegment").optional().to_matchable(),
-                Ref::new("DatatypeSegment").to_matchable(),
+                Ref::new("RoutineDatatypeGrammar").to_matchable(),
             ])
             .to_matchable(),
-            Ref::new("DatatypeSegment").to_matchable(),
+            Ref::new("RoutineDatatypeGrammar").to_matchable(),
         ])
         .to_matchable()
         .into(),
@@ -869,6 +869,34 @@ pub fn raw_dialect() -> Dialect {
         ])
         .to_matchable(),
     );
+
+    // `BINARY expr` compares a value byte by byte. `BINARY(expr)` is parsed as a function.
+    let binary_operator = Ref::keyword("BINARY")
+        .exclude(
+            Sequence::new(vec![
+                Ref::keyword("BINARY").to_matchable(),
+                Ref::new("StartBracketSegment").to_matchable(),
+            ])
+            .allow_gaps(false),
+        )
+        .to_matchable();
+    for name in [
+        "Expression_A_Unary_Operator_Grammar",
+        "Expression_B_Unary_Operator_Grammar",
+    ] {
+        let unary_operator = mysql.grammar(name);
+        mysql.replace_grammar(
+            name,
+            unary_operator.copy(
+                Some(vec![binary_operator.clone()]),
+                None,
+                None,
+                None,
+                Vec::new(),
+                false,
+            ),
+        );
+    }
 
     // Expression_C_Grammar - add optional session variable assignment.
     let expr_c = mysql.grammar("Expression_C_Grammar");
@@ -1890,12 +1918,7 @@ pub fn raw_dialect() -> Dialect {
                             Ref::keyword("FOUND").to_matchable(),
                         ])
                         .to_matchable(),
-                        Sequence::new(vec![
-                            Ref::keyword("SQLSTATE").to_matchable(),
-                            Ref::keyword("VALUE").optional().to_matchable(),
-                            Ref::new("QuotedLiteralSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
+                        sqlstate_value(),
                         Ref::new("QuotedLiteralSegment").to_matchable(),
                         Ref::new("NumericLiteralSegment").to_matchable(),
                         Ref::new("NakedIdentifierSegment").to_matchable(),
@@ -1911,6 +1934,7 @@ pub fn raw_dialect() -> Dialect {
                     Ref::keyword("CONDITION").to_matchable(),
                     Ref::keyword("FOR").to_matchable(),
                     one_of(vec![
+                        sqlstate_value(),
                         Ref::new("QuotedLiteralSegment").to_matchable(),
                         Ref::new("NumericLiteralSegment").to_matchable(),
                     ])
@@ -1922,7 +1946,7 @@ pub fn raw_dialect() -> Dialect {
                     Ref::keyword("DECLARE").to_matchable(),
                     Delimited::new(vec![Ref::new("LocalVariableNameSegment").to_matchable()])
                         .to_matchable(),
-                    Ref::new("DatatypeSegment").to_matchable(),
+                    Ref::new("RoutineDatatypeGrammar").to_matchable(),
                     Sequence::new(vec![
                         Ref::keyword("DEFAULT").to_matchable(),
                         Ref::new("ExpressionSegment").to_matchable(),
@@ -2025,7 +2049,8 @@ pub fn raw_dialect() -> Dialect {
         .into(),
     )]);
 
-    // RoutineDatatypeGrammar - a parameter or return type with its character set and collation.
+    // RoutineDatatypeGrammar - a parameter, return or local variable type with its character set
+    // and collation.
     mysql.add([(
         "RoutineDatatypeGrammar".into(),
         Sequence::new(vec![
@@ -2910,12 +2935,7 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .to_matchable(),
                 one_of(vec![
-                    Sequence::new(vec![
-                        Ref::keyword("SQLSTATE").to_matchable(),
-                        Ref::keyword("VALUE").optional().to_matchable(),
-                        Ref::new("QuotedLiteralSegment").to_matchable(),
-                    ])
-                    .to_matchable(),
+                    sqlstate_value(),
                     Ref::new("NakedIdentifierSegment").to_matchable(),
                 ])
                 .config(|this| this.optional())
@@ -5023,6 +5043,15 @@ fn charset_grammar() -> Matchable {
         ])
         .to_matchable(),
         Ref::keyword("CHARSET").to_matchable(),
+    ])
+    .to_matchable()
+}
+
+fn sqlstate_value() -> Matchable {
+    Sequence::new(vec![
+        Ref::keyword("SQLSTATE").to_matchable(),
+        Ref::keyword("VALUE").optional().to_matchable(),
+        Ref::new("QuotedLiteralSegment").to_matchable(),
     ])
     .to_matchable()
 }

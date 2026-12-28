@@ -6685,6 +6685,7 @@ pub fn raw_dialect() -> Dialect {
             ])
             .to_matchable(),
             Ref::new("ToggleTriggerGrammar").to_matchable(),
+            Ref::new("ToggleChangeTrackingGrammar").to_matchable(),
             Sequence::new(vec![
                 one_of(vec![
                     Ref::keyword("ADD").to_matchable(),

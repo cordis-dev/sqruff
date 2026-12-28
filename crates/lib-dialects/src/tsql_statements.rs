@@ -349,6 +349,15 @@ pub(crate) fn add_statements(dialect: &mut Dialect) {
             .into(),
         ),
         (
+            "ToggleChangeTrackingGrammar".into(),
+            Sequence::new(vec![
+                any_keywords(&["ENABLE CHANGE_TRACKING", "DISABLE CHANGE_TRACKING"]),
+                with_options(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
             "ToggleTriggerStatementSegment".into(),
             NodeMatcher::new(SyntaxKind::ToggleTriggerStatement, |_| {
                 Sequence::new(vec![

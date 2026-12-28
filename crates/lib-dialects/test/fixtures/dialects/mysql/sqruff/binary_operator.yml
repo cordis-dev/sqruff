@@ -1,0 +1,256 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - expression:
+          - keyword: BINARY
+          - column_reference:
+            - naked_identifier: a
+      - comma: ','
+      - select_clause_element:
+        - expression:
+          - keyword: BINARY
+          - quoted_literal: '''a'''
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - quoted_literal: '''A'''
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - keyword: BINARY
+        - column_reference:
+          - naked_identifier: b
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: '''x'''
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: c
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - keyword: BINARY
+        - quoted_literal: '''y'''
+    - orderby_clause:
+      - keyword: ORDER
+      - keyword: BY
+      - expression:
+        - keyword: BINARY
+        - column_reference:
+          - naked_identifier: d
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: t
+          - dot: .
+          - naked_identifier: a
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - numeric_literal: '1'
+        - binary_operator: AND
+        - keyword: BINARY
+        - column_reference:
+          - naked_identifier: t
+          - dot: .
+          - naked_identifier: b
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - keyword: BINARY
+        - quoted_literal: '''x'''
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: c
+        - keyword: LIKE
+        - keyword: BINARY
+        - quoted_literal: '''y%'''
+- statement_terminator: ;
+- statement:
+  - insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+      - naked_identifier: t
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+        - naked_identifier: a
+      - comma: ','
+      - column_reference:
+        - naked_identifier: b
+      - end_bracket: )
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - numeric_literal: '1'
+        - comma: ','
+        - select_clause_element:
+          - quoted_literal: '''x'''
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: u
+      - where_clause:
+        - keyword: WHERE
+        - expression:
+          - keyword: BINARY
+          - column_reference:
+            - naked_identifier: u
+            - dot: .
+            - naked_identifier: b
+          - comparison_operator:
+            - raw_comparison_operator: =
+          - keyword: BINARY
+          - quoted_literal: '''y'''
+    - upsert_clause_list:
+      - keyword: ON
+      - keyword: DUPLICATE
+      - keyword: KEY
+      - keyword: UPDATE
+      - set_clause:
+        - column_reference:
+          - naked_identifier: b
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - expression:
+          - values_clause:
+            - keyword: VALUES
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - column_reference:
+                  - naked_identifier: b
+              - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - column_reference:
+          - naked_identifier: a
+        - keyword: BETWEEN
+        - keyword: BINARY
+        - quoted_literal: '''b'''
+        - keyword: AND
+        - keyword: BINARY
+        - quoted_literal: '''d'''
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - where_clause:
+      - keyword: WHERE
+      - expression:
+        - function:
+          - function_name:
+            - function_name_identifier: BINARY
+          - function_contents:
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - column_reference:
+                  - naked_identifier: a
+              - end_bracket: )
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - quoted_literal: '''x'''
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: b
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - function:
+          - function_name:
+            - function_name_identifier: BINARY
+          - function_contents:
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - quoted_literal: '''y'''
+              - end_bracket: )
+        - binary_operator: AND
+        - column_reference:
+          - naked_identifier: c
+        - keyword: BETWEEN
+        - function:
+          - function_name:
+            - function_name_identifier: BINARY
+          - function_contents:
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - quoted_literal: '''b'''
+              - end_bracket: )
+        - keyword: AND
+        - keyword: BINARY
+        - bracketed:
+          - start_bracket: (
+          - expression:
+            - quoted_literal: '''d'''
+          - end_bracket: )
+    - orderby_clause:
+      - keyword: ORDER
+      - keyword: BY
+      - expression:
+        - function:
+          - function_name:
+            - function_name_identifier: BINARY
+          - function_contents:
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - column_reference:
+                  - naked_identifier: a
+              - end_bracket: )
+- statement_terminator: ;

@@ -1,0 +1,80 @@
+file:
+- statement:
+  - create_procedure_statement:
+    - keyword: CREATE
+    - definer_segment:
+      - keyword: DEFINER
+      - comparison_operator:
+        - raw_comparison_operator: =
+      - role_reference:
+        - quoted_identifier: '''a'''
+        - at_sign_literal: '@'
+        - quoted_identifier: '''localhost'''
+    - keyword: PROCEDURE
+    - function_name:
+      - function_name_identifier: p
+    - procedure_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter_direction: IN
+        - parameter: query
+        - data_type:
+          - data_type_identifier: longtext
+        - keyword: CHARACTER
+        - keyword: SET
+        - character_set: utf8mb4
+        - comma: ','
+        - parameter_direction: OUT
+        - parameter: name
+        - data_type:
+          - data_type_identifier: varchar
+          - bracketed_arguments:
+            - bracketed:
+              - start_bracket: (
+              - numeric_literal: '5'
+              - end_bracket: )
+        - keyword: CHARSET
+        - character_set: utf8mb4
+        - keyword: COLLATE
+        - collation_reference:
+          - naked_identifier: utf8mb4_bin
+        - end_bracket: )
+    - characteristic_statement:
+      - comment_clause:
+        - keyword: COMMENT
+        - quoted_literal: '''Runs a query'''
+      - keyword: SQL
+      - keyword: SECURITY
+      - keyword: INVOKER
+    - function_definition:
+      - transaction_statement:
+        - keyword: BEGIN
+        - statement:
+          - declare_statement:
+            - keyword: DECLARE
+            - variable: status
+            - data_type:
+              - data_type_identifier: varchar
+              - bracketed_arguments:
+                - bracketed:
+                  - start_bracket: (
+                  - numeric_literal: '3'
+                  - end_bracket: )
+            - keyword: CHARSET
+            - character_set: utf8mb4
+            - keyword: DEFAULT
+            - expression:
+              - quoted_literal: '''NO'''
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: status
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: END
+- statement_terminator: ;

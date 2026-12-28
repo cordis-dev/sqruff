@@ -1,0 +1,55 @@
+file:
+- delimiter_statement:
+  - keyword: DELIMITER
+  - delimiter_argument: $$
+- statement:
+  - create_procedure_statement:
+    - keyword: CREATE
+    - keyword: PROCEDURE
+    - function_name:
+      - function_name_identifier: p
+    - procedure_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - end_bracket: )
+    - function_definition:
+      - transaction_statement:
+        - keyword: BEGIN
+        - statement:
+          - declare_statement:
+            - keyword: DECLARE
+            - naked_identifier: duplicate_key
+            - keyword: CONDITION
+            - keyword: FOR
+            - keyword: SQLSTATE
+            - quoted_literal: '''23000'''
+- statement_terminator: ;
+- statement:
+  - declare_statement:
+    - keyword: DECLARE
+    - naked_identifier: custom_error
+    - keyword: CONDITION
+    - keyword: FOR
+    - keyword: SQLSTATE
+    - keyword: VALUE
+    - quoted_literal: '''45006'''
+- statement_terminator: ;
+- statement:
+  - declare_statement:
+    - keyword: DECLARE
+    - naked_identifier: missing_table
+    - keyword: CONDITION
+    - keyword: FOR
+    - numeric_literal: '1051'
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - transaction_statement:
+    - keyword: END
+- statement_terminator: $$
