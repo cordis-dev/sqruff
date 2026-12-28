@@ -7,6 +7,7 @@ use sqruff_lib_core::parser::grammar::anyof::{
     AnyNumberOf, any_set_of, one_of, optionally_bracketed,
 };
 use sqruff_lib_core::parser::grammar::delimited::Delimited;
+use sqruff_lib_core::parser::grammar::preceded_by::PrecededBy;
 use sqruff_lib_core::parser::grammar::sequence::{Bracketed, Sequence};
 use sqruff_lib_core::parser::grammar::{Anything, Nothing, Ref};
 use sqruff_lib_core::parser::lexer::Matcher;
@@ -135,6 +136,18 @@ fn transition_table() -> Matchable {
         Ref::keyword("AS").optional().to_matchable(),
         Ref::new("TableReferenceSegment").to_matchable(),
     ])
+    .to_matchable()
+}
+
+/// The optional `boolean` after an option name, as in `EXPLAIN (ANALYZE OFF)`.
+fn optional_boolean_option_value() -> Matchable {
+    one_of(vec![
+        Ref::new("BooleanLiteralGrammar").to_matchable(),
+        Ref::keyword("ON").to_matchable(),
+        Ref::keyword("OFF").to_matchable(),
+        Ref::new("NumericLiteralSegment").to_matchable(),
+    ])
+    .config(|this| this.optional())
     .to_matchable()
 }
 
@@ -503,6 +516,13 @@ pub fn raw_dialect() -> Dialect {
             r#"(?si)U&".+?"(\s*UESCAPE\s*\'[^0-9A-Fa-f\'+\-\s)]\')?"#,
             SyntaxKind::UnicodeDoubleQuote
         ),
+        // `<@>` is the distance and score operator of earthdistance and pg_textsearch.
+        // It must come before the `<@` JSON operator.
+        Matcher::regex(
+            "pgvector_operator",
+            r#"<->|<#>|<=>|<\+>|<@>"#,
+            SyntaxKind::PgvectorOperator
+        ),
         // Verbatim from sqlfluff#6323, which fixed `@?`, `@@`, `?|` and `?&` (we
         // track a 2023 sha, so this is pre-applied ahead of that port). The
         // optional quantifiers matter: the lexer's combined regex is
@@ -513,11 +533,6 @@ pub fn raw_dialect() -> Dialect {
             "json_operator",
             r#"->>?|#>>?|@[>@?]|<@|\?{1,2}[|&]?|#-"#,
             SyntaxKind::JsonOperator
-        ),
-        Matcher::regex(
-            "pgvector_operator",
-            r#"<->|<#>|<=>|<\+>"#,
-            SyntaxKind::PgvectorOperator
         ),
         Matcher::regex(
             "postgis_operator",
@@ -585,6 +600,16 @@ pub fn raw_dialect() -> Dialect {
         "word",
     );
 
+    // Hexadecimal, octal and binary integers: `0xFFFF`, `0o17` and `0b101`.
+    postgres.insert_lexer_matchers(
+        vec![Matcher::regex(
+            "prefixed_integer_literal",
+            r"0[xX](_?[0-9a-fA-F])+|0[oO](_?[0-7])+|0[bB](_?[01])+",
+            SyntaxKind::NumericLiteral,
+        )],
+        "numeric_literal",
+    );
+
     postgres.patch_lexer_matchers(vec![
         Matcher::regex("inline_comment", r"(--)[^\n]*", SyntaxKind::InlineComment),
         Matcher::legacy(
@@ -628,9 +653,11 @@ pub fn raw_dialect() -> Dialect {
     postgres
         .sets_mut("unreserved_keywords")
         .extend(["SOURCE", "TARGET"]);
-    postgres.add_parser_keywords(["TAG"]);
+    postgres.add_parser_keywords(["FAST", "FLUSH_UNLOGGED", "SPREAD", "TAG"]);
     // Redshift replaces the keyword sets, but keeps the grammars that use them.
     postgres.add_keyword_set_parsers();
+    // In the parameter `bool DEFAULT true`, `bool` is the type, not a name.
+    postgres.add_keyword_to_set("cannot_be_type_keywords", "DEFAULT");
 
     postgres.replace_grammar(
         "UnknownLiteralSegment",
@@ -2780,17 +2807,54 @@ pub fn raw_dialect() -> Dialect {
             .into(),
         ),
         (
-            // `LimitClauseSegment` also takes an `OFFSET` after it.
+            // `OFFSET` and either `LIMIT` or `FETCH`, in any order. `LimitClauseSegment` itself
+            // takes an `OFFSET` after it.
             "SelectLimitGrammar".into(),
-            Sequence::new(vec![
-                Ref::new("OffsetClauseSegment").optional().to_matchable(),
-                Ref::new("LimitClauseSegment").optional().to_matchable(),
-                Ref::new("FetchClauseSegment").optional().to_matchable(),
+            one_of(vec![
+                Ref::new("LimitClauseSegment").to_matchable(),
+                Sequence::new(vec![
+                    Ref::new("FetchClauseSegment").to_matchable(),
+                    Ref::new("OffsetClauseSegment").optional().to_matchable(),
+                ])
+                .to_matchable(),
+                Sequence::new(vec![
+                    Ref::new("OffsetClauseSegment").to_matchable(),
+                    one_of(vec![
+                        Ref::new("LimitClauseSegment").to_matchable(),
+                        Ref::new("FetchClauseSegment").to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            // Where a SELECT ends before `OFFSET` or `FETCH`. `FETCH` alone can be a name in
+            // Redshift, so it needs the whole clause. After `AS`, `OFFSET` is an alias.
+            "SelectLimitTerminatorGrammar".into(),
+            one_of(vec![
+                Ref::keyword("OFFSET")
+                    .exclude(PrecededBy::new(vec![vec!["AS"]]))
+                    .to_matchable(),
+                Ref::new("FetchClauseSegment").to_matchable(),
             ])
             .to_matchable()
             .into(),
         ),
     ]);
+
+    // Adds `ROW` or `ROWS` after the `OFFSET` of a `LIMIT`.
+    postgres.replace_grammar(
+        "LimitOffsetGrammar",
+        Sequence::new(vec![
+            postgres.grammar("LimitOffsetGrammar"),
+            ansi::optional_sequence(vec![ansi::any_keywords(&["ROW", "ROWS"])]),
+        ])
+        .to_matchable(),
+    );
 
     postgres.replace_grammar(
         "UnorderedSelectStatementSegment",
@@ -2802,6 +2866,7 @@ pub fn raw_dialect() -> Dialect {
             Some(Ref::new("FromClauseSegment").optional().to_matchable()),
             None,
             vec![
+                Ref::new("SelectLimitTerminatorGrammar").to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("WITH").to_matchable(),
                     Ref::keyword("NO").optional().to_matchable(),
@@ -2884,7 +2949,7 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .to_matchable(),
                 Ref::keyword("LIMIT").to_matchable(),
-                Ref::keyword("OVERLAPS").to_matchable(),
+                Ref::new("SelectLimitTerminatorGrammar").to_matchable(),
                 Ref::new("SetOperatorSegment").to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("WITH").to_matchable(),
@@ -3168,7 +3233,7 @@ pub fn raw_dialect() -> Dialect {
                         Ref::keyword("SUMMARY").to_matchable(),
                     ])
                     .to_matchable(),
-                    Ref::new("BooleanLiteralGrammar").optional().to_matchable(),
+                    optional_boolean_option_value(),
                 ])
                 .to_matchable(),
                 Sequence::new(vec![
@@ -5539,6 +5604,35 @@ pub fn raw_dialect() -> Dialect {
     );
 
     postgres.add([
+        (
+            // https://www.postgresql.org/docs/current/sql-checkpoint.html
+            "CheckpointStatementSegment".into(),
+            NodeMatcher::new(SyntaxKind::CheckpointStatement, |_| {
+                Sequence::new(vec![
+                    Ref::keyword("CHECKPOINT").to_matchable(),
+                    Bracketed::new(vec![
+                        Delimited::new(vec![
+                            Sequence::new(vec![
+                                Ref::keyword("FLUSH_UNLOGGED").to_matchable(),
+                                optional_boolean_option_value(),
+                            ])
+                            .to_matchable(),
+                            Sequence::new(vec![
+                                Ref::keyword("MODE").to_matchable(),
+                                ansi::any_keywords(&["FAST", "SPREAD"]),
+                            ])
+                            .to_matchable(),
+                        ])
+                        .to_matchable(),
+                    ])
+                    .config(|this| this.optional())
+                    .to_matchable(),
+                ])
+                .to_matchable()
+            })
+            .to_matchable()
+            .into(),
+        ),
         (
             "VacuumStatementSegment".into(),
             NodeMatcher::new(SyntaxKind::VacuumStatement, |_| {
@@ -9657,31 +9751,19 @@ pub fn raw_dialect() -> Dialect {
                 .to_matchable(),
             ])
             .to_matchable(),
-            Ref::new("AliasExpressionSegment").optional().to_matchable(),
+            // Don't read a `LIMIT`, `OFFSET` or `FETCH` clause as an alias. These words can be names
+            // in Materialize, so the exclusion needs more than the keyword.
+            Ref::new("AliasExpressionSegment")
+                .exclude(one_of(vec![
+                    Ref::new("LimitClauseSegment").to_matchable(),
+                    Ref::new("SelectLimitTerminatorGrammar").to_matchable(),
+                ]))
+                .optional()
+                .to_matchable(),
             Ref::new("OrderByClauseSegment").optional().to_matchable(),
             Ref::new("SelectLimitGrammar").optional().to_matchable(),
         ])
         .to_matchable(),
-    );
-
-    postgres.replace_grammar(
-        "SetExpressionSegment",
-        postgres
-            .grammar("SetExpressionSegment")
-            .match_grammar(&postgres)
-            .unwrap()
-            .copy(
-                Some(vec![
-                    Ref::new("SelectLimitGrammar").optional().to_matchable(),
-                ]),
-                None,
-                Some(Ref::new("LimitClauseSegment").optional().to_matchable()),
-                Some(vec![
-                    Ref::new("LimitClauseSegment").optional().to_matchable(),
-                ]),
-                Vec::new(),
-                false,
-            ),
     );
 
     postgres.replace_grammar(
@@ -11206,6 +11288,7 @@ pub fn statement_segment() -> Matchable {
             Ref::new("AlterDatabaseStatementSegment").to_matchable(),
             Ref::new("DropDatabaseStatementSegment").to_matchable(),
             Ref::new("VacuumStatementSegment").to_matchable(),
+            Ref::new("CheckpointStatementSegment").to_matchable(),
             Ref::new("AlterFunctionStatementSegment").to_matchable(),
             Ref::new("CreateViewStatementSegment").to_matchable(),
             Ref::new("AlterViewStatementSegment").to_matchable(),

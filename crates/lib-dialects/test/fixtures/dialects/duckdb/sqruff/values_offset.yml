@@ -1,0 +1,129 @@
+file:
+- statement:
+  - values_clause:
+    - keyword: VALUES
+    - bracketed:
+      - start_bracket: (
+      - expression:
+        - numeric_literal: '1'
+      - end_bracket: )
+    - comma: ','
+    - bracketed:
+      - start_bracket: (
+      - expression:
+        - numeric_literal: '2'
+      - end_bracket: )
+    - offset_clause:
+      - keyword: OFFSET
+      - numeric_literal: '1'
+    - limit_clause:
+      - keyword: LIMIT
+      - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - values_clause:
+    - keyword: VALUES
+    - bracketed:
+      - start_bracket: (
+      - expression:
+        - numeric_literal: '1'
+      - end_bracket: )
+    - comma: ','
+    - bracketed:
+      - start_bracket: (
+      - expression:
+        - numeric_literal: '2'
+      - end_bracket: )
+    - orderby_clause:
+      - keyword: ORDER
+      - keyword: BY
+      - numeric_literal: '1'
+    - limit_clause:
+      - keyword: LIMIT
+      - numeric_literal: '1'
+      - keyword: OFFSET
+      - numeric_literal: '1'
+      - keyword: ROW
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - wildcard_expression:
+          - wildcard_identifier:
+            - star: '*'
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - bracketed:
+            - start_bracket: (
+            - table_expression:
+              - values_clause:
+                - keyword: VALUES
+                - bracketed:
+                  - start_bracket: (
+                  - expression:
+                    - numeric_literal: '1'
+                  - end_bracket: )
+                - comma: ','
+                - bracketed:
+                  - start_bracket: (
+                  - expression:
+                    - numeric_literal: '2'
+                  - end_bracket: )
+                - offset_clause:
+                  - keyword: OFFSET
+                  - numeric_literal: '1'
+            - end_bracket: )
+          - alias_expression:
+            - alias_operator:
+              - keyword: AS
+            - naked_identifier: x
+            - bracketed:
+              - start_bracket: (
+              - identifier_list:
+                - naked_identifier: a
+              - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - fetch_clause:
+      - keyword: FETCH
+      - keyword: FIRST
+      - numeric_literal: '1'
+      - keyword: ROW
+      - keyword: ONLY
+    - offset_clause:
+      - keyword: OFFSET
+      - numeric_literal: '5'
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - offset_clause:
+      - keyword: OFFSET
+      - numeric_literal: '5'
+    - limit_clause:
+      - keyword: LIMIT
+      - numeric_literal: '1'
+- statement_terminator: ;

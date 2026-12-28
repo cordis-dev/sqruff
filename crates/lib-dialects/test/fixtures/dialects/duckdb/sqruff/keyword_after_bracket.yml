@@ -1,0 +1,21 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - object_literal:
+          - start_curly_bracket: '{'
+          - object_literal_element:
+            - quoted_literal: '''a'''
+            - colon: ':'
+            - numeric_literal: '1'
+          - end_curly_bracket: '}'
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+- statement_terminator: ;

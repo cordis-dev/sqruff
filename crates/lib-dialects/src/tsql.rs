@@ -154,6 +154,10 @@ pub fn raw_dialect() -> Dialect {
     dialect
         .sets_mut("future_reserved_keywords")
         .extend(tsql_keywords::tsql_future_keywords());
+    // Future-reserved words remain valid data type names in T-SQL.
+    dialect
+        .sets_mut("cannot_be_type_keywords")
+        .extend(tsql_keywords::tsql_reserved_keywords());
     dialect.replace_grammar("NanLiteralSegment", Nothing::new().to_matchable());
 
     dialect.replace_grammar(
@@ -9622,29 +9626,6 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("PlusSegment").to_matchable(),
         ])
         .to_matchable()
-        .into(),
-    )]);
-
-    // T-SQL specific data type identifier - allows case-insensitive user-defined types
-    dialect.add([(
-        "DatatypeIdentifierSegment".into(),
-        SegmentGenerator::new(|dialect| {
-            // Future-reserved words remain valid data type identifiers in T-SQL.
-            let reserved_keywords = dialect.sets("reserved_keywords");
-            let pattern = reserved_keywords.iter().join("|");
-            let anti_template = format!("^({pattern})$");
-
-            one_of(vec![
-                // Case-insensitive pattern for T-SQL data type identifiers (including UDTs)
-                RegexParser::new("[A-Za-z_][A-Za-z0-9_]*", SyntaxKind::DataTypeIdentifier)
-                    .anti_template(&anti_template)
-                    .to_matchable(),
-                Ref::new("SingleIdentifierGrammar")
-                    .exclude(Ref::new("NakedIdentifierSegment"))
-                    .to_matchable(),
-            ])
-            .to_matchable()
-        })
         .into(),
     )]);
 

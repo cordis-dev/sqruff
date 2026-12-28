@@ -4863,6 +4863,8 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("WithNoSchemaBindingClauseSegment").to_matchable(),
             Ref::new("WithDataClauseSegment").to_matchable(),
             Ref::new("OrderByClauseSegment").to_matchable(),
+            Ref::new("OffsetClauseSegment").to_matchable(),
+            Ref::new("FetchClauseSegment").to_matchable(),
             Ref::new("LimitClauseSegment").to_matchable(),
             Ref::new("HierarchicalQueryClauseSegment").to_matchable(),
             Ref::keyword("LOG").to_matchable(),
@@ -4938,8 +4940,7 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("OverlapsClauseSegment").optional().to_matchable(),
             Ref::new("ForUpdateGrammar").optional().to_matchable(),
             Ref::new("OrderByClauseSegment").optional().to_matchable(),
-            Ref::new("FetchClauseSegment").optional().to_matchable(),
-            Ref::new("LimitClauseSegment").optional().to_matchable(),
+            Ref::new("SelectLimitGrammar").optional().to_matchable(),
             Ref::new("NamedWindowSegment").optional().to_matchable(),
             Ref::new("ForUpdateGrammar").optional().to_matchable(),
         ])
@@ -4952,6 +4953,16 @@ pub fn raw_dialect() -> Dialect {
         .config(|this| {
             this.parse_mode(ParseMode::GreedyOnceStarted);
         })
+        .to_matchable(),
+    );
+
+    oracle.replace_grammar(
+        "SelectLimitGrammar",
+        Sequence::new(vec![
+            Ref::new("OffsetClauseSegment").optional().to_matchable(),
+            Ref::new("FetchClauseSegment").optional().to_matchable(),
+            Ref::new("LimitClauseSegment").optional().to_matchable(),
+        ])
         .to_matchable(),
     );
 
@@ -5116,6 +5127,8 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("WithDataClauseSegment").to_matchable(),
             Ref::keyword("FETCH").to_matchable(),
             // Oracle-specific additions
+            // `OFFSET` alone can be an alias, so this needs the whole clause.
+            Ref::new("OffsetClauseSegment").to_matchable(),
             Sequence::new(vec![
                 Ref::keyword("FOR").to_matchable(),
                 Ref::keyword("UPDATE").to_matchable(),
@@ -5243,6 +5256,8 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("SetOperatorSegment")
                 .exclude(PrecededBy::new(vec![vec!["MULTISET"]]))
                 .to_matchable(),
+            // `OFFSET` alone can be a column, so this needs the whole clause.
+            Ref::new("OffsetClauseSegment").to_matchable(),
             Ref::keyword("FETCH").to_matchable(),
         ])
         .to_matchable(),

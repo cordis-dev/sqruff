@@ -1,0 +1,81 @@
+file:
+- statement:
+  - explain_statement:
+    - keyword: EXPLAIN
+    - bracketed:
+      - start_bracket: (
+      - explain_option:
+        - keyword: COSTS
+        - keyword: OFF
+      - end_bracket: )
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - explain_statement:
+    - keyword: EXPLAIN
+    - bracketed:
+      - start_bracket: (
+      - explain_option:
+        - keyword: ANALYZE
+        - keyword: ON
+      - comma: ','
+      - explain_option:
+        - keyword: BUFFERS
+        - keyword: OFF
+      - comma: ','
+      - explain_option:
+        - keyword: TIMING
+        - numeric_literal: '0'
+      - comma: ','
+      - explain_option:
+        - keyword: FORMAT
+        - keyword: JSON
+      - end_bracket: )
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: a
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: t
+- statement_terminator: ;
+- statement:
+  - explain_statement:
+    - keyword: EXPLAIN
+    - bracketed:
+      - start_bracket: (
+      - explain_option:
+        - keyword: ANALYZE
+      - comma: ','
+      - explain_option:
+        - keyword: VERBOSE
+        - boolean_literal: 'TRUE'
+      - comma: ','
+      - explain_option:
+        - keyword: COSTS
+        - boolean_literal: 'FALSE'
+      - end_bracket: )
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: a
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: t
+- statement_terminator: ;

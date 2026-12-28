@@ -3890,7 +3890,7 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .to_matchable(),
                 Ref::keyword("LIMIT").to_matchable(),
-                Ref::keyword("OVERLAPS").to_matchable(),
+                Ref::new("SelectLimitTerminatorGrammar").to_matchable(),
                 Ref::new("SetOperatorSegment").to_matchable(),
                 Sequence::new(vec![
                     Ref::keyword("WITH").to_matchable(),
@@ -3983,7 +3983,7 @@ pub fn raw_dialect() -> Dialect {
                 None,
                 Some(Ref::new("OverlapsClauseSegment").optional().to_matchable()),
                 None,
-                Vec::new(),
+                vec![Ref::new("SelectLimitTerminatorGrammar").to_matchable()],
                 false,
             ),
     );

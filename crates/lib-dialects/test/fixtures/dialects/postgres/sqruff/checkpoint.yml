@@ -1,0 +1,34 @@
+file:
+- statement:
+  - checkpoint_statement:
+    - keyword: CHECKPOINT
+- statement_terminator: ;
+- statement:
+  - checkpoint_statement:
+    - keyword: CHECKPOINT
+    - bracketed:
+      - start_bracket: (
+      - keyword: MODE
+      - keyword: SPREAD
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - checkpoint_statement:
+    - keyword: CHECKPOINT
+    - bracketed:
+      - start_bracket: (
+      - keyword: FLUSH_UNLOGGED
+      - comma: ','
+      - keyword: MODE
+      - keyword: FAST
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+  - checkpoint_statement:
+    - keyword: CHECKPOINT
+    - bracketed:
+      - start_bracket: (
+      - keyword: FLUSH_UNLOGGED
+      - keyword: OFF
+      - end_bracket: )
+- statement_terminator: ;

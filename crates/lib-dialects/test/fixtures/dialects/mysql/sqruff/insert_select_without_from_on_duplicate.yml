@@ -1,0 +1,140 @@
+file:
+- statement:
+  - insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+      - naked_identifier: a
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+        - naked_identifier: x
+      - end_bracket: )
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - numeric_literal: '1'
+    - upsert_clause_list:
+      - keyword: ON
+      - keyword: DUPLICATE
+      - keyword: KEY
+      - keyword: UPDATE
+      - set_clause:
+        - column_reference:
+          - naked_identifier: x
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - numeric_literal: '2'
+- statement_terminator: ;
+- statement:
+  - insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+      - naked_identifier: a
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: b
+        - comma: ','
+        - select_clause_element:
+          - function:
+            - function_name:
+              - function_name_identifier: CONCAT
+            - function_contents:
+              - bracketed:
+                - start_bracket: (
+                - expression:
+                  - quoted_literal: '''a'''
+                - comma: ','
+                - expression:
+                  - column_reference:
+                    - naked_identifier: c
+                - end_bracket: )
+        - comma: ','
+        - select_clause_element:
+          - quoted_literal: '''entity'''
+    - upsert_clause_list:
+      - keyword: ON
+      - keyword: DUPLICATE
+      - keyword: KEY
+      - keyword: UPDATE
+      - set_clause:
+        - column_reference:
+          - naked_identifier: x
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - function:
+          - function_name:
+            - function_name_identifier: CONCAT
+          - function_contents:
+            - bracketed:
+              - start_bracket: (
+              - expression:
+                - quoted_literal: '''a'''
+              - comma: ','
+              - expression:
+                - column_reference:
+                  - naked_identifier: c
+              - end_bracket: )
+      - comma: ','
+      - set_clause:
+        - column_reference:
+          - naked_identifier: y
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+      - naked_identifier: a
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: b
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: c
+          - join_clause:
+            - keyword: JOIN
+            - from_expression_element:
+              - table_expression:
+                - table_reference:
+                  - naked_identifier: d
+            - join_on_condition:
+              - keyword: ON
+              - expression:
+                - column_reference:
+                  - naked_identifier: c
+                  - dot: .
+                  - naked_identifier: i
+                - comparison_operator:
+                  - raw_comparison_operator: =
+                - column_reference:
+                  - naked_identifier: d
+                  - dot: .
+                  - naked_identifier: i
+    - upsert_clause_list:
+      - keyword: ON
+      - keyword: DUPLICATE
+      - keyword: KEY
+      - keyword: UPDATE
+      - set_clause:
+        - column_reference:
+          - naked_identifier: x
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - numeric_literal: '2'
+- statement_terminator: ;

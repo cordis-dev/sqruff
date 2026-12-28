@@ -145,6 +145,11 @@ pub fn raw_dialect() -> Dialect {
     sqlite_dialect
         .sets_mut("unreserved_keywords")
         .extend(UNRESERVED_KEYWORDS);
+    // A type name can't be a reserved keyword. Otherwise a constraint that fails to parse
+    // would become part of the column's type.
+    sqlite_dialect
+        .sets_mut("cannot_be_type_keywords")
+        .extend(RESERVED_KEYWORDS);
 
     // SQLite accepts "name", [name] (lexed as a double quote) and `name` as identifiers.
     sqlite_dialect.replace_grammar(
@@ -1069,26 +1074,6 @@ pub fn raw_dialect() -> Dialect {
         ])
         .to_matchable(),
     );
-    // A type name can't be a reserved keyword. Otherwise a constraint that fails to parse
-    // would become part of the column's type.
-    sqlite_dialect.add([(
-        "DatatypeIdentifierSegment".into(),
-        SegmentGenerator::new(|dialect| {
-            let pattern = dialect.sets("reserved_keywords").iter().join("|");
-
-            one_of(vec![
-                RegexParser::new("[A-Z_][A-Z0-9_]*", SyntaxKind::DataTypeIdentifier)
-                    .anti_template(&format!("^({pattern})$"))
-                    .to_matchable(),
-                Ref::new("SingleIdentifierGrammar")
-                    .exclude(Ref::new("NakedIdentifierSegment"))
-                    .to_matchable(),
-            ])
-            .to_matchable()
-        })
-        .into(),
-    )]);
-
     // SQLite ignores most type names, so a type can have extra words: `TEXT NULLABLE`.
     // They can't come after the arguments: `VARCHAR(10) NULLABLE` is an error.
     sqlite_dialect.add([(

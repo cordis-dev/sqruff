@@ -1,0 +1,54 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - numeric_literal: '0xFFFF'
+      - comma: ','
+      - select_clause_element:
+        - numeric_literal: 0Xab_cd
+      - comma: ','
+      - select_clause_element:
+        - numeric_literal: '0o17'
+      - comma: ','
+      - select_clause_element:
+        - numeric_literal: '0b101'
+      - comma: ','
+      - select_clause_element:
+        - numeric_literal: 0b_1
+      - comma: ','
+      - select_clause_element:
+        - numeric_literal: '0'
+      - comma: ','
+      - select_clause_element:
+        - numeric_literal: '0.5'
+      - comma: ','
+      - select_clause_element:
+        - numeric_literal: '10'
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - expression:
+          - bracketed:
+            - start_bracket: (
+            - expression:
+              - bracketed:
+                - start_bracket: (
+                - expression:
+                  - dollar_numeric_literal: $2
+                  - binary_operator: '-'
+                  - numeric_literal: '4'
+                - end_bracket: )
+              - comparison_operator:
+                - raw_comparison_operator: '>'
+                - raw_comparison_operator: '>'
+              - numeric_literal: '16'
+            - end_bracket: )
+          - comparison_operator:
+            - ampersand: '&'
+          - numeric_literal: '0xFFFF'
+- statement_terminator: ;

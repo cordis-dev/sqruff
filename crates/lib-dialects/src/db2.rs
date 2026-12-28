@@ -708,25 +708,9 @@ pub fn raw_dialect() -> Dialect {
             Sequence::new(vec![
                 Ref::keyword("LIMIT").to_matchable(),
                 MetaSegment::indent().to_matchable(),
-                optionally_bracketed(vec![
-                    one_of(vec![
-                        Ref::new("NumericLiteralSegment").to_matchable(),
-                        Ref::new("ExpressionSegment").to_matchable(),
-                        Ref::keyword("ALL").to_matchable(),
-                    ])
-                    .to_matchable(),
-                ])
-                .to_matchable(),
+                Ref::new("LimitCountGrammar").to_matchable(),
                 one_of(vec![
-                    Sequence::new(vec![
-                        Ref::keyword("OFFSET").to_matchable(),
-                        one_of(vec![
-                            Ref::new("NumericLiteralSegment").to_matchable(),
-                            Ref::new("ExpressionSegment").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
+                    Ref::new("LimitOffsetGrammar").to_matchable(),
                     Sequence::new(vec![
                         Ref::new("CommaSegment").to_matchable(),
                         Ref::new("NumericLiteralSegment").to_matchable(),

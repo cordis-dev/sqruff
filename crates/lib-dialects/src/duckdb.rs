@@ -505,7 +505,25 @@ pub fn raw_dialect() -> Dialect {
             .to_matchable(),
             Ref::new("AliasExpressionSegment").optional().to_matchable(),
             Ref::new("OrderByClauseSegment").optional().to_matchable(),
-            Ref::new("LimitClauseSegment").optional().to_matchable(),
+            Ref::new("SelectLimitGrammar").optional().to_matchable(),
+        ])
+        .to_matchable(),
+    );
+
+    // Without this, `LIMIT 10% OFFSET 2` reads as a modulo by a value `2` of the type `OFFSET`.
+    duckdb_dialect.add_keyword_to_set("cannot_be_type_keywords", "OFFSET");
+
+    // The limit can be a percentage of the rows: `LIMIT 10%`. `LIMIT 10 % 3` is still a modulo.
+    duckdb_dialect.replace_grammar(
+        "LimitCountGrammar",
+        Sequence::new(vec![
+            duckdb_dialect.grammar("LimitCountGrammar"),
+            one_of(vec![
+                Ref::new("ModuloSegment").to_matchable(),
+                Ref::keyword("PERCENT").to_matchable(),
+            ])
+            .config(|this| this.optional())
+            .to_matchable(),
         ])
         .to_matchable(),
     );
@@ -1630,6 +1648,7 @@ pub fn raw_dialect() -> Dialect {
             Ref::new("SetOperatorSegment").to_matchable(),
             Ref::new("OrderByClauseSegment").to_matchable(),
             Ref::new("LimitClauseSegment").to_matchable(),
+            Ref::new("SelectLimitTerminatorGrammar").to_matchable(),
             Sequence::new(vec![
                 Ref::keyword("ON").to_matchable(),
                 Ref::keyword("CONFLICT").to_matchable(),
@@ -1652,9 +1671,7 @@ pub fn raw_dialect() -> Dialect {
             .copy(
                 Some(vec![
                     Ref::new("OrderByClauseSegment").optional().to_matchable(),
-                    Ref::new("OffsetClauseSegment").optional().to_matchable(),
-                    Ref::new("FetchClauseSegment").optional().to_matchable(),
-                    Ref::new("LimitClauseSegment").optional().to_matchable(),
+                    Ref::new("SelectLimitGrammar").optional().to_matchable(),
                     Ref::new("NamedWindowSegment").optional().to_matchable(),
                     Ref::new("UsingSampleClauseSegment")
                         .optional()

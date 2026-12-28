@@ -545,14 +545,20 @@ pub fn greedy_match(
             let mut allowable_match = start_idx == working_idx;
 
             for idx in (working_idx..=start_idx).rev() {
-                if segments[idx as usize - 1].is_meta() {
+                let previous = &segments[idx as usize - 1];
+                if previous.is_meta() {
                     continue;
                 }
 
-                allowable_match = matches!(
-                    segments[idx as usize - 1].get_type(),
-                    SyntaxKind::Whitespace | SyntaxKind::Newline
-                );
+                // A keyword can follow a closing bracket without a space: `count(*)FROM t`.
+                allowable_match = previous.is_comment()
+                    || previous.is_whitespace()
+                    || matches!(
+                        previous.get_type(),
+                        SyntaxKind::EndBracket
+                            | SyntaxKind::EndSquareBracket
+                            | SyntaxKind::EndCurlyBracket
+                    );
 
                 break;
             }

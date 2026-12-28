@@ -1,0 +1,140 @@
+file:
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - limit_clause:
+      - keyword: LIMIT
+      - numeric_literal: '1'
+      - keyword: OFFSET
+      - numeric_literal: '5'
+      - keyword: ROWS
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - orderby_clause:
+      - keyword: ORDER
+      - keyword: BY
+      - column_reference:
+        - naked_identifier: a
+    - fetch_clause:
+      - keyword: FETCH
+      - keyword: FIRST
+      - numeric_literal: '1'
+      - keyword: ROW
+      - keyword: ONLY
+    - offset_clause:
+      - keyword: OFFSET
+      - numeric_literal: '5'
+    - for_clause:
+      - keyword: FOR
+      - keyword: UPDATE
+- statement_terminator: ;
+- statement:
+  - select_statement:
+    - select_clause:
+      - keyword: SELECT
+      - select_clause_element:
+        - column_reference:
+          - naked_identifier: a
+    - from_clause:
+      - keyword: FROM
+      - from_expression:
+        - from_expression_element:
+          - table_expression:
+            - table_reference:
+              - naked_identifier: t
+    - offset_clause:
+      - keyword: OFFSET
+      - numeric_literal: '5'
+      - keyword: ROWS
+    - limit_clause:
+      - keyword: LIMIT
+      - numeric_literal: '1'
+- statement_terminator: ;
+- statement:
+  - set_expression:
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: a
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: t
+    - set_operator:
+      - keyword: UNION
+    - select_statement:
+      - select_clause:
+        - keyword: SELECT
+        - select_clause_element:
+          - column_reference:
+            - naked_identifier: b
+      - from_clause:
+        - keyword: FROM
+        - from_expression:
+          - from_expression_element:
+            - table_expression:
+              - table_reference:
+                - naked_identifier: u
+    - fetch_clause:
+      - keyword: FETCH
+      - keyword: FIRST
+      - keyword: ROW
+      - keyword: ONLY
+    - offset_clause:
+      - keyword: OFFSET
+      - numeric_literal: '5'
+      - keyword: ROWS
+- statement_terminator: ;
+- statement:
+  - values_clause:
+    - keyword: VALUES
+    - bracketed:
+      - start_bracket: (
+      - expression:
+        - numeric_literal: '1'
+      - end_bracket: )
+    - comma: ','
+    - bracketed:
+      - start_bracket: (
+      - expression:
+        - numeric_literal: '2'
+      - end_bracket: )
+    - fetch_clause:
+      - keyword: FETCH
+      - keyword: FIRST
+      - numeric_literal: '1'
+      - keyword: ROW
+      - keyword: ONLY
+    - offset_clause:
+      - keyword: OFFSET
+      - numeric_literal: '1'
+- statement_terminator: ;

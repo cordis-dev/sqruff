@@ -4379,12 +4379,16 @@ pub fn raw_dialect() -> Dialect {
     // Select clause/statement overrides
     // ============================================================
 
-    // Add INTO to SelectClauseTerminatorGrammar so SELECT clause stops before INTO.
+    // Stop the SELECT clause before INTO, and before the ON DUPLICATE KEY UPDATE
+    // of an INSERT ... SELECT without FROM.
     let select_clause_term = mysql.grammar("SelectClauseTerminatorGrammar");
     mysql.replace_grammar(
         "SelectClauseTerminatorGrammar",
         select_clause_term.copy(
-            Some(vec![Ref::keyword("INTO").to_matchable()]),
+            Some(vec![
+                Ref::keyword("INTO").to_matchable(),
+                keywords("ON DUPLICATE"),
+            ]),
             None,
             None,
             None,

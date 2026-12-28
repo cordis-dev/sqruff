@@ -213,6 +213,12 @@ pub fn dialect(config: Option<&Value>) -> Dialect {
                 ])
                 .to_matchable(),
                 Ref::keyword("LIMIT").to_matchable(),
+                // `OFFSET` alone can be a column or an alias.
+                Sequence::new(vec![
+                    Ref::keyword("OFFSET").to_matchable(),
+                    Ref::new("NumericLiteralSegment").to_matchable(),
+                ])
+                .to_matchable(),
                 Ref::new("SetOperatorSegment").to_matchable(),
                 Ref::keyword("FETCH").to_matchable(),
             ])
@@ -503,9 +509,7 @@ pub fn dialect(config: Option<&Value>) -> Dialect {
             .copy(
                 Some(vec![
                     Ref::new("OrderByClauseSegment").optional().to_matchable(),
-                    Ref::new("OffsetClauseSegment").optional().to_matchable(),
-                    Ref::new("LimitClauseSegment").optional().to_matchable(),
-                    Ref::new("FetchClauseSegment").optional().to_matchable(),
+                    Ref::new("SelectLimitGrammar").optional().to_matchable(),
                 ]),
                 None,
                 None,
@@ -517,6 +521,16 @@ pub fn dialect(config: Option<&Value>) -> Dialect {
                 ],
                 true,
             ),
+    );
+
+    trino_dialect.replace_grammar(
+        "SelectLimitGrammar",
+        Sequence::new(vec![
+            Ref::new("OffsetClauseSegment").optional().to_matchable(),
+            Ref::new("LimitClauseSegment").optional().to_matchable(),
+            Ref::new("FetchClauseSegment").optional().to_matchable(),
+        ])
+        .to_matchable(),
     );
 
     trino_dialect.replace_grammar(

@@ -66,6 +66,11 @@ pub fn raw_dialect() -> Dialect {
         .sets_mut("date_part_function_name")
         .extend(["DATEADD"]);
 
+    // Set the words that can't name a data type
+    ansi_dialect
+        .sets_mut("cannot_be_type_keywords")
+        .extend(["NOT"]);
+
     // Set Keywords
     ansi_dialect
         .update_keywords_set_from_multiline_string("unreserved_keywords", ANSI_UNRESERVED_KEYWORDS);
@@ -393,10 +398,10 @@ pub fn raw_dialect() -> Dialect {
         // Maybe data types should be more restrictive?
         (
             "DatatypeIdentifierSegment".into(),
-            SegmentGenerator::new(|_| {
-                // Generate the anti template from the set of reserved keywords
+            SegmentGenerator::new(|dialect| {
                 // TODO - this is a stopgap until we implement explicit data types
-                let anti_template = format!("^({})$", "NOT");
+                let keywords = dialect.sets("cannot_be_type_keywords");
+                let anti_template = format!("^({})$", keywords.iter().join("|"));
 
                 one_of(vec![
                     RegexParser::new("[A-Z_][A-Z0-9_]*", SyntaxKind::DataTypeIdentifier)
@@ -1653,25 +1658,9 @@ pub fn raw_dialect() -> Dialect {
                 Sequence::new(vec![
                     Ref::keyword("LIMIT").to_matchable(),
                     MetaSegment::indent().to_matchable(),
-                    optionally_bracketed(vec![
-                        one_of(vec![
-                            Ref::new("NumericLiteralSegment").to_matchable(),
-                            Ref::new("ExpressionSegment").to_matchable(),
-                            Ref::keyword("ALL").to_matchable(),
-                        ])
-                        .to_matchable(),
-                    ])
-                    .to_matchable(),
+                    Ref::new("LimitCountGrammar").to_matchable(),
                     one_of(vec![
-                        Sequence::new(vec![
-                            Ref::keyword("OFFSET").to_matchable(),
-                            one_of(vec![
-                                Ref::new("NumericLiteralSegment").to_matchable(),
-                                Ref::new("ExpressionSegment").to_matchable(),
-                            ])
-                            .to_matchable(),
-                        ])
-                        .to_matchable(),
+                        Ref::new("LimitOffsetGrammar").to_matchable(),
                         Sequence::new(vec![
                             Ref::new("CommaSegment").to_matchable(),
                             one_of(vec![
@@ -1688,6 +1677,32 @@ pub fn raw_dialect() -> Dialect {
                 ])
                 .to_matchable()
             })
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "LimitCountGrammar".into(),
+            optionally_bracketed(vec![
+                one_of(vec![
+                    Ref::new("NumericLiteralSegment").to_matchable(),
+                    Ref::new("ExpressionSegment").to_matchable(),
+                    Ref::keyword("ALL").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
+            .to_matchable()
+            .into(),
+        ),
+        (
+            "LimitOffsetGrammar".into(),
+            Sequence::new(vec![
+                Ref::keyword("OFFSET").to_matchable(),
+                one_of(vec![
+                    Ref::new("NumericLiteralSegment").to_matchable(),
+                    Ref::new("ExpressionSegment").to_matchable(),
+                ])
+                .to_matchable(),
+            ])
             .to_matchable()
             .into(),
         ),
@@ -4536,13 +4551,19 @@ pub fn raw_dialect() -> Dialect {
                     .config(|this| this.min_times(1))
                     .to_matchable(),
                     Ref::new("OrderByClauseSegment").optional().to_matchable(),
-                    Ref::new("LimitClauseSegment").optional().to_matchable(),
+                    Ref::new("SelectLimitGrammar").optional().to_matchable(),
                     Ref::new("NamedWindowSegment").optional().to_matchable(),
                 ])
                 .to_matchable()
             })
             .to_matchable()
             .into(),
+        ),
+        (
+            // The clauses that limit the rows of a set expression. Dialects that also take `OFFSET`
+            // or `FETCH` there replace this.
+            "SelectLimitGrammar".into(),
+            Ref::new("LimitClauseSegment").to_matchable().into(),
         ),
         (
             "FromClauseSegment".into(),

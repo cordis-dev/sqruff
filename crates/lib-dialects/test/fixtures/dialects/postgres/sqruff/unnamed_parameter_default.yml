@@ -1,0 +1,139 @@
+file:
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - data_type:
+          - keyword: int
+        - comma: ','
+        - data_type:
+          - keyword: bool
+        - keyword: DEFAULT
+        - expression:
+          - boolean_literal: 'true'
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - keyword: text
+    - function_definition:
+      - keyword: AS
+      - quoted_literal: '''x'''
+      - comma: ','
+      - quoted_literal: '''f'''
+      - language_clause:
+        - keyword: LANGUAGE
+        - naked_identifier: c
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - data_type:
+          - keyword: text
+        - comma: ','
+        - data_type:
+          - keyword: text
+        - keyword: DEFAULT
+        - expression:
+          - quoted_literal: '''NFC'''
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - keyword: text
+    - function_definition:
+      - language_clause:
+        - keyword: LANGUAGE
+        - naked_identifier: internal
+      - keyword: AS
+      - quoted_literal: '''f'''
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - keyword: IN
+        - data_type:
+          - keyword: int
+        - comparison_operator:
+          - raw_comparison_operator: =
+        - expression:
+          - numeric_literal: '1'
+        - comma: ','
+        - data_type:
+          - keyword: numeric
+          - bracketed_arguments:
+            - bracketed:
+              - start_bracket: (
+              - numeric_literal: '10'
+              - comma: ','
+              - numeric_literal: '2'
+              - end_bracket: )
+        - keyword: DEFAULT
+        - expression:
+          - numeric_literal: '0'
+        - comma: ','
+        - data_type:
+          - keyword: int
+          - array_type_suffix:
+            - start_square_bracket: '['
+            - end_square_bracket: ']'
+        - keyword: DEFAULT
+        - expression:
+          - quoted_literal: '''{}'''
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - keyword: text
+    - function_definition:
+      - language_clause:
+        - keyword: LANGUAGE
+        - naked_identifier: internal
+      - keyword: AS
+      - quoted_literal: '''f'''
+- statement_terminator: ;
+- statement:
+  - create_function_statement:
+    - keyword: CREATE
+    - keyword: FUNCTION
+    - function_name:
+      - function_name_identifier: f
+    - function_parameter_list:
+      - bracketed:
+        - start_bracket: (
+        - parameter: a
+        - data_type:
+          - keyword: int
+        - comma: ','
+        - parameter: b
+        - data_type:
+          - keyword: double
+          - keyword: precision
+        - keyword: DEFAULT
+        - expression:
+          - numeric_literal: '1.5'
+        - end_bracket: )
+    - keyword: RETURNS
+    - data_type:
+      - keyword: text
+    - function_definition:
+      - language_clause:
+        - keyword: LANGUAGE
+        - naked_identifier: internal
+      - keyword: AS
+      - quoted_literal: '''f'''
+- statement_terminator: ;

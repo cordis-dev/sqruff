@@ -83,6 +83,24 @@ pub fn raw_dialect() -> Dialect {
             Ref::keyword("LIST").optional().to_matchable(),
         ]),
     );
+    // `offset` can be a name, as in `offset - 1` or `offset[1]`, so only `OFFSET` before a literal
+    // that is neither signed nor an array ends a SELECT.
+    materialize.replace_grammar(
+        "SelectLimitTerminatorGrammar",
+        one_of(vec![
+            seq(vec![
+                kw("OFFSET"),
+                Ref::new("LiteralGrammar")
+                    .exclude(one_of(vec![
+                        r("SignedSegmentGrammar"),
+                        r("ArrayLiteralSegment"),
+                    ]))
+                    .to_matchable(),
+            ]),
+            r("FetchClauseSegment"),
+        ])
+        .to_matchable(),
+    );
 
     materialize.add([
         (

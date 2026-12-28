@@ -1,0 +1,2 @@
+SELECT count(*)FROM t;
+SELECT a FROM t WHERE (a = 1)GROUP BY (a)HAVING (a = 1)ORDER BY a;
